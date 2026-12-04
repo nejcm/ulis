@@ -22,24 +22,42 @@ function sourceFiles(dir: string): string[] {
 
 describe("agent instruction files", () => {
   // AGENTS.md is the single instruction file; other harnesses get symlinks, never copies.
-  it("CLAUDE.md and harness skill dirs are symlinks into AGENTS.md / .agents/", () => {
-    if (existsSync(join(root, "CLAUDE.md"))) expect(readlinkSync(join(root, "CLAUDE.md"))).toBe("AGENTS.md");
+  it("CLAUDE.md links to AGENTS.md", () => {
+    expect(lstatSync(join(root, "CLAUDE.md")).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(join(root, "CLAUDE.md"))).toBe("AGENTS.md");
+  });
+
+  it("every .agents/ skill is linked, resolvably, from each harness skill dir", () => {
+    const skills = readdirSync(join(root, ".agents"), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    expect(skills.length).toBeGreaterThan(0);
     for (const harness of [".claude", ".codex", ".cursor"]) {
       const dir = join(root, harness, "skills");
-      for (const name of existsSync(dir) ? readdirSync(dir) : []) {
-        expect(lstatSync(join(dir, name)).isSymbolicLink()).toBe(true);
+      expect(readdirSync(dir).sort()).toEqual(skills.sort());
+      for (const name of skills) {
         expect(readlinkSync(join(dir, name))).toBe(`../../.agents/${name}`);
+        expect(existsSync(join(dir, name, "SKILL.md"))).toBe(true);
       }
     }
   });
 });
 
 describe("CLI docs", () => {
-  it("docs/CLI.md documents every flag, including each toggle's off-switch", () => {
-    const flags = [...read("src/cli.ts").matchAll(/\.option\(\s*"[^"]*?(--[a-z-]+)/g)].map((m) => m[1]!);
-    const docs = read("docs/CLI.md");
-    expect(flags.length).toBeGreaterThan(0);
-    expect([...new Set(flags)].filter((flag) => !docs.includes(flag))).toEqual([]);
+  const cli = read("src/cli.ts");
+  const docs = read("docs/CLI.md");
+  const commands = [...cli.matchAll(/\.command\(\s*"(\w+)/g)].map((m) => m[1]!);
+
+  it.each(commands)("docs/CLI.md `ulis %s` section names each of its flags exactly", (command) => {
+    const start = cli.indexOf(`.command("${command}`);
+    const next = cli.indexOf(".command(", start + 1);
+    const declared = [...cli.slice(start, next < 0 ? undefined : next).matchAll(/\.option\(\s*["'`]([^"'`]+)/g)]
+      .flatMap((m) => m[1]!.split(/[\s,]+/))
+      .filter((token) => token.startsWith("-"));
+    const section = docs.split(/^## /m).find((s) => s.startsWith(`\`ulis ${command}\``)) ?? "";
+    const documented = new Set(section.match(/(?<![\w-])--?[a-z][a-z-]*/g));
+    expect(section).not.toBe("");
+    expect(declared.filter((flag) => !documented.has(flag))).toEqual([]);
   });
 });
 
@@ -59,9 +77,11 @@ describe("dependencies", () => {
   });
 
   // v3-shaped: emits empty schemas for zod v4. Use z.toJSONSchema(schema, { target: "draft-7" }).
-  it("never uses zod-to-json-schema", () => {
+  it("zod-to-json-schema is neither a dependency nor imported from src", () => {
     expect({ ...pkg.dependencies, ...pkg.devDependencies }).not.toHaveProperty("zod-to-json-schema");
-    const offenders = sourceFiles("src").filter((file) => read(file).includes("zod-to-json-schema"));
+    const offenders = sourceFiles("src").filter((file) =>
+      /(?:from|import\(|require\()\s*["'`]zod-to-json-schema/.test(read(file)),
+    );
     expect(offenders).toEqual([]);
   });
 });
@@ -74,20 +94,24 @@ describe("bundle", () => {
 });
 
 describe("determinism", () => {
-  it("generators never read the clock or randomness", () => {
+  // Literal calls only; a clock read through a helper is not caught here.
+  it("generator sources contain no literal Date.now, new Date, Math.random or randomUUID call", () => {
     const clock = /\bDate\.now\(|new Date\(|Math\.random\(|randomUUID\(/;
-    const offenders = sourceFiles("src/generators").filter((file) => clock.test(read(file)));
+    const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*$/gm, "");
+    const offenders = sourceFiles("src/generators").filter((file) => clock.test(withoutComments(read(file))));
     expect(offenders).toEqual([]);
   });
 });
 
-describe("every platform reaches every surface", () => {
+describe("every platform is named on each listing surface", () => {
   const spec = read("docs/SPEC.md");
   const matrixHeader = spec.split("\n").find((line) => line.startsWith("| Feature")) ?? "";
+  const readmeIntro = read("README.md").split(/^## /m)[0]!;
+  const golden: Record<string, Record<string, string>> = GOLDEN_ARTIFACTS;
   const surfaces: [string, (p: (typeof PLATFORMS)[number]) => boolean][] = [
-    ["tests/golden-artifacts.ts", (p) => p in GOLDEN_ARTIFACTS],
-    ["docs/SPEC.md capability matrix", (p) => matrixHeader.includes(PLATFORM_LABELS[p])],
-    ["README.md", (p) => read("README.md").includes(PLATFORM_LABELS[p])],
+    ["tests/golden-artifacts.ts has artifacts", (p) => Object.keys(golden[p] ?? {}).length > 0],
+    ["docs/SPEC.md capability matrix header", (p) => matrixHeader.includes(PLATFORM_LABELS[p])],
+    ["README.md intro", (p) => readmeIntro.includes(PLATFORM_LABELS[p])],
     ["package.json description", (p) => pkg.description.includes(PLATFORM_LABELS[p])],
   ];
   it.each(surfaces)("%s", (_surface, covers) => {
