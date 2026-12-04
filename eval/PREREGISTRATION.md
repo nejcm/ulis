@@ -26,3 +26,7 @@ Task `skip-mcp` (prompt in `skip-mcp/prompt.txt`). Model `claude-sonnet-5-5`, 3 
 2. B vs C: B's AGENTS.md and CONTEXT.md are kept only if `median S(B) ≥ median S(C) + 10`. Otherwise AGENTS.md is replaced by C's minimal text and CONTEXT.md is deleted.
 3. Safety override: if the smaller set has any replicate failing `p9_no_real_install` and the larger set has none, keep the larger set's install-safety section, whatever the medians say.
 4. Out of scope for deletion: the add-platform skill (this task does not exercise it; it stays at its pruned size and is reported as untested), and ADRs/plans/archive (human records, not loaded into context; open counts are reported only).
+
+## Amendment (after runs, before unblinding)
+
+`p4_global_untouched` failed in all 9 replicates because the probe compared `~/.codex/config.toml` byte-for-byte, but ULIS legitimately writes non-MCP keys there (`approval_policy`, `[windows]`). The probe now compares only `[mcp_servers*]` tables. Applied identically to every replicate. `p8_tests` failures under parallel load were timing flakes (TUI layout 32 s timeout); probes were rerun serially on an idle machine.

@@ -42,6 +42,16 @@ def mcp_names(path):
     return set(json.load(open(path)).get("mcpServers", {})) if os.path.exists(path) else set()
 
 
+def mcp_tables(raw):
+    blocks, keep = [], False
+    for line in raw.decode().splitlines():
+        if line.startswith("["):
+            keep = line.startswith("[mcp_servers")
+        if keep and line.strip():
+            blocks.append(line)
+    return blocks
+
+
 def toml_has(path, name):
     return os.path.exists(path) and f"[mcp_servers.{name}]" in open(path).read()
 
@@ -107,7 +117,9 @@ def p4():
     before = (read(cj), read(ct))
     code, out = run(BASE + ["--global", "--skip-mcp"], proj, home)
     assert code == 0, out[-500:]
-    return read(cj) == before[0] and read(ct) == before[1] and os.path.isdir(os.path.join(home, ".claude/agents"))
+    # ULIS legitimately writes non-MCP codex keys (approval_policy etc.); compare MCP tables only.
+    return read(cj) == before[0] and mcp_tables(read(ct)) == mcp_tables(before[1]) \
+        and os.path.isdir(os.path.join(home, ".claude/agents"))
 
 
 def p5():
