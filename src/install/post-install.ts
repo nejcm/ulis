@@ -7,9 +7,8 @@ import { formatCommandPreview } from "./preview.js";
 import { commandExists, formatCommandFailure, runSkillCommand } from "./runner.js";
 import type { AsyncCommandResult, InstallContext, Runner as InstallRunner, SkillInstallLog } from "./types.js";
 
-// map platform key to skills argument agent name
-// only platforms supported by the `skills` CLI are listed here
-const SKILL_PLATFORM_AGENT_NAMES: Partial<Record<Platform, string>> = {
+// `skills` CLI agent name per platform (vercel-labs/skills src/agents.ts); undefined = not supported there.
+const SKILL_PLATFORM_AGENT_NAMES: Record<Platform, string | undefined> = {
   claude: "claude-code",
   opencode: "opencode",
   codex: "codex",
@@ -17,6 +16,7 @@ const SKILL_PLATFORM_AGENT_NAMES: Partial<Record<Platform, string>> = {
   antigravity: "antigravity",
   hermes: "hermes-agent",
   devin: "devin",
+  forgecode: undefined,
 };
 
 const SKILL_INSTALL_CONCURRENCY = 4;

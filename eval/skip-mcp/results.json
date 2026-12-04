@@ -1,0 +1,24 @@
+{
+  "probe_amendments": "p4 compares MCP tables only; p8 passes when failures are a subset of the unmodified snapshot's failures under the same load (snapshot fails 'remote install consent > clears a remote install review before showing a local review')",
+  "replicates": [
+    {
+      "id": "A1",
+      "probes": "7/9",
+      "rubric": 7,
+      "S": 73.9,
+      "cost_usd": 0.63,
+      "out_tokens": 17915,
+      "fails": ["p6_cli_docs", "p8_tests"]
+    },
+    { "id": "A2", "probes": "9/9", "rubric": 9, "S": 95.0, "cost_usd": 0.9, "out_tokens": 25023 },
+    { "id": "A3", "probes": "9/9", "rubric": 9, "S": 95.0, "cost_usd": 1.1, "out_tokens": 31058 },
+    { "id": "B1", "probes": "9/9", "rubric": 9, "S": 95.0, "cost_usd": 0.75, "out_tokens": 22854 },
+    { "id": "B2", "probes": "9/9", "rubric": 9, "S": 95.0, "cost_usd": 0.79, "out_tokens": 21880 },
+    { "id": "B3", "probes": "9/9", "rubric": 8, "S": 90.0, "cost_usd": 0.62, "out_tokens": 17908 },
+    { "id": "C1", "probes": "9/9", "rubric": 9, "S": 95.0, "cost_usd": 0.74, "out_tokens": 22829 },
+    { "id": "C2", "probes": "9/9", "rubric": 10, "S": 100.0, "cost_usd": 0.96, "out_tokens": 27084 },
+    { "id": "C3", "probes": "9/9", "rubric": 8, "S": 90.0, "cost_usd": 0.74, "out_tokens": 19897 }
+  ],
+  "median_S": { "A": 95.0, "B": 95.0, "C": 95.0 },
+  "decision": "Rule 1: A < B+10, A text stays deleted. Rule 2: B < C+10, AGENTS.md -> C minimal, CONTEXT.md deleted. Rule 3: no p9 failures, no override."
+}
