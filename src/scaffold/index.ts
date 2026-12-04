@@ -1,9 +1,4 @@
-/**
- * Scaffold templates, inlined as string constants so they survive the tsup
- * bundle without asset copying. Source-of-truth for these lives in the
- * adjacent `.template.yaml` / `.template.md` files so the JSON schema refs
- * stay in sync — when editing, update both.
- */
+// Inlined so templates survive the tsup bundle without asset copying.
 
 const CONFIG_TEMPLATE = `# yaml-language-server: $schema={{schemaBase}}/config.schema.json
 

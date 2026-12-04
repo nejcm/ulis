@@ -45,6 +45,11 @@ jobs:
       - name: Test
         run: bun run test
 
+      - name: Verify docs/REFERENCE.md is up to date
+        run: |
+          bun run gen:reference
+          test -z "$(git status --porcelain -- docs/REFERENCE.md)"
+
       - name: Verify tui.svg is up to date
         run: |
           bun run gen:screenshot

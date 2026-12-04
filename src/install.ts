@@ -419,6 +419,10 @@ async function installGeneratedOutput(options: GeneratedInstallOptions): Promise
           case "devin":
             await installDevin(context, platformOwnership, onWritten);
             break;
+          default: {
+            const unhandled: never = platform;
+            throw new InstallError(`No installer registered for ${String(unhandled)}`);
+          }
         }
         reconcileOwnership(platform, platformOwnership, context.prune, context.logger);
         installed.push(platform);

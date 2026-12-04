@@ -15,7 +15,7 @@ export { writeResult } from "./writer.js";
 /**
  * Registered platform generators for the pure `GenerationResult` pipeline.
  */
-const GENERATORS: Partial<Record<Platform, (p: ProjectBundle) => GenerationResult>> = {
+const GENERATORS: Record<Platform, (p: ProjectBundle) => GenerationResult> = {
   claude: generateClaude,
   codex: generateCodex,
   cursor: generateCursor,
