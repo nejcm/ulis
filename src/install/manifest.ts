@@ -1,13 +1,4 @@
-import {
-  existsSync,
-  lstatSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import type { Logger } from "../build.js";
@@ -17,7 +8,7 @@ import { readMergeableConfig } from "../utils/config-merge.js";
 import { getConfigPath, isPlainObject } from "../utils/config-paths.js";
 import { getPreservedNativeConfigEntries, nativeConfigFilenames } from "../utils/preserved-native-configs.js";
 import { InstallError } from "./errors.js";
-import { ensureDir, filesystemIdentity, removePath } from "./fs.js";
+import { ensureDir, filesystemIdentity, removePath, unlinkManagedEntry } from "./fs.js";
 import { MANAGED_PLATFORM_LAYOUTS, type ManagedPlatformLayout } from "./layouts.js";
 
 export const ULIS_MANIFEST_FILENAME = ".ulis-manifest.json";
@@ -505,7 +496,7 @@ function writeManifestAtomic(targetDir: string, manifest: OwnershipManifest): vo
     });
     renameSync(temporaryPath, manifestPath);
   } catch (error) {
-    rmSync(temporaryPath, { force: true });
+    unlinkManagedEntry(temporaryPath);
     throw new InstallError(`Failed to write ULIS ownership manifest at ${manifestPath}`, error);
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { PLATFORM_LABELS, PLATFORMS } from "../src/platforms.js";
 import tsupConfig from "../tsup.config.js";
@@ -14,6 +14,8 @@ const pkg = JSON.parse(read("package.json")) as {
   devDependencies: Record<string, string>;
 };
 
+const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*$/gm, "");
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })
     .filter((file) => /\.ts$/.test(file) && !/\.test\.ts$/.test(file))
@@ -25,6 +27,7 @@ describe("agent instruction files", () => {
   it("CLAUDE.md links to AGENTS.md", () => {
     expect(lstatSync(join(root, "CLAUDE.md")).isSymbolicLink()).toBe(true);
     expect(readlinkSync(join(root, "CLAUDE.md"))).toBe("AGENTS.md");
+    expect(existsSync(resolve(root, readlinkSync(join(root, "CLAUDE.md"))))).toBe(true);
   });
 
   it("every .agents/ skill is linked, resolvably, from each harness skill dir", () => {
@@ -46,16 +49,19 @@ describe("agent instruction files", () => {
 describe("CLI docs", () => {
   const cli = read("src/cli.ts");
   const docs = read("docs/CLI.md");
-  const commands = [...cli.matchAll(/\.command\(\s*"(\w+)/g)].map((m) => m[1]!);
+  const matches = [...cli.matchAll(/\.command\(\s*["'`]([\w-]+)/g)];
+  const commands = matches.map((m, i) => [m[1]!, cli.slice(m.index, matches[i + 1]?.index)] as const);
 
-  it.each(commands)("docs/CLI.md `ulis %s` section names each of its flags exactly", (command) => {
-    const start = cli.indexOf(`.command("${command}`);
-    const next = cli.indexOf(".command(", start + 1);
-    const declared = [...cli.slice(start, next < 0 ? undefined : next).matchAll(/\.option\(\s*["'`]([^"'`]+)/g)]
+  it("finds commands in src/cli.ts", () => {
+    expect(commands.length).toBeGreaterThan(0);
+  });
+
+  it.each(commands)("docs/CLI.md `ulis %s` section names each of its flags exactly", (command, block) => {
+    const declared = [...block.matchAll(/\.option\(\s*["'`]([^"'`]+)/g)]
       .flatMap((m) => m[1]!.split(/[\s,]+/))
       .filter((token) => token.startsWith("-"));
     const section = docs.split(/^## /m).find((s) => s.startsWith(`\`ulis ${command}\``)) ?? "";
-    const documented = new Set(section.match(/(?<![\w-])--?[a-z][a-z-]*/g));
+    const documented = new Set(section.match(/(?<![\w-])--?[a-zA-Z][a-zA-Z0-9-]*/g));
     expect(section).not.toBe("");
     expect(declared.filter((flag) => !documented.has(flag))).toEqual([]);
   });
@@ -97,17 +103,17 @@ describe("determinism", () => {
   // Literal calls only; a clock read through a helper is not caught here.
   it("generator sources contain no literal Date.now, new Date, Math.random or randomUUID call", () => {
     const clock = /\bDate\.now\(|new Date\(|Math\.random\(|randomUUID\(/;
-    const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*$/gm, "");
     const offenders = sourceFiles("src/generators").filter((file) => clock.test(withoutComments(read(file))));
     expect(offenders).toEqual([]);
   });
 });
 
 describe("install safety", () => {
-  // Prune and copy must go through src/install/fs.ts, which never recurses into what it cannot prove it wrote.
-  it("only src/install/fs.ts removes recursively under src/install/", () => {
+  // Deletes under src/install/ stay in fs.ts for review; removePath is recursive by design, for manifest-owned paths.
+  it("only src/install/fs.ts deletes from the filesystem under src/install/", () => {
+    const deletes = /\b(?:rm|rmdir|unlink)(?:Sync)?\b|fs\/promises/;
     const offenders = sourceFiles("src/install").filter(
-      (file) => !file.endsWith("/fs.ts") && /recursive:\s*true/.test(read(file)),
+      (file) => file !== join("src/install", "fs.ts") && deletes.test(withoutComments(read(file))),
     );
     expect(offenders).toEqual([]);
   });
