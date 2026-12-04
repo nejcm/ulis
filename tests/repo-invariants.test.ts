@@ -103,6 +103,16 @@ describe("determinism", () => {
   });
 });
 
+describe("install safety", () => {
+  // Prune and copy must go through src/install/fs.ts, which never recurses into what it cannot prove it wrote.
+  it("only src/install/fs.ts removes recursively under src/install/", () => {
+    const offenders = sourceFiles("src/install").filter(
+      (file) => !file.endsWith("/fs.ts") && /recursive:\s*true/.test(read(file)),
+    );
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe("every platform is named on each listing surface", () => {
   const spec = read("docs/SPEC.md");
   const matrixHeader = spec.split("\n").find((line) => line.startsWith("| Feature")) ?? "";
