@@ -268,7 +268,7 @@ function removeEmptyDirectory(dirPath: string): boolean {
  * inside it. Only "it is already gone" is absorbed; anything else is a failure to give up ownership
  * over, for the same reason {@link statsOf} does not swallow one.
  */
-function unlinkManagedEntry(path: string): boolean {
+export function unlinkManagedEntry(path: string): boolean {
   try {
     unlinkSync(path);
     return true;

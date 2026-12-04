@@ -54,6 +54,8 @@ ulis build [-g | --global] [--source <path>] [--target <platforms>] [--preset <n
 
 Output is always written under `<source>/generated/<platform>/`. Existing contents there are cleared before each build.
 
+**Source resolution** (`build` and `install`): `--source <path>` → `--global` (`~/.ulis/`) → `./.ulis/` in the current directory only (no walk-up). A missing `~/.ulis/` or `./.ulis/` fails with the matching `ulis init` hint.
+
 Parse and validation failures print compact multi-line diagnostics before the final `No files written.` summary:
 
 ```text
