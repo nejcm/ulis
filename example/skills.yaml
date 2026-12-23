@@ -2,10 +2,6 @@
 
 "*":
   skills:
-    - name: vercel-labs/skills
-      key: vercel-labs/skills/find-skills
-      args:
-        - --skill find-skills
     - name: https://github.com/anthropics/skills
       key: anthropics/skills/skill-creator
       args:
