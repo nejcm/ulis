@@ -71,10 +71,21 @@ function assertReady(): void {
   }
 }
 
+/** A release commit can sit on a merge that was never pushed either, so its parent need not be on this branch. */
+function isReleaseOfThisBranch(tag: string): boolean {
+  const range = `HEAD..${tag}^`;
+  return read("git", "rev-list", "--no-merges", "--invert-grep", "--grep=^chore(release): ", range) === "";
+}
+
 /** Merges the last release when its commit could not be pushed and only its tag was, so the next bump starts from it. */
 function adoptUnmergedRelease(): boolean {
-  const [tag] = read("git", "tag", "--no-merged", "HEAD", "--sort=-version:refname", "--list", "v[0-9]*").split("\n");
-  if (!tag || Bun.semver.order(tag.slice(1), readPackage().version) <= 0) return false;
+  const { version } = readPackage();
+  const tag = read("git", "tag", "--no-merged", "HEAD", "--sort=-version:refname", "--list", "v[0-9]*")
+    .split("\n")
+    // This script never makes prereleases, so those belong to another branch.
+    .filter((name) => /^v\d+\.\d+\.\d+$/.test(name) && Bun.semver.order(name.slice(1), version) > 0)
+    .find(isReleaseOfThisBranch);
+  if (!tag) return false;
 
   const before = read("git", "rev-parse", "HEAD");
   const merged = succeeds("git", "merge", "--no-edit", tag);
@@ -140,15 +151,26 @@ function pushBranch(): void {
   console.warn(`${inActions ? "::warning::" : ""}${message}`);
 }
 
+function confirmRelease(type: string, before: string): boolean {
+  if (process.env.CI) return true;
+  // Ctrl-C at the prompt ends the process at once, so an adopted release must not be merged while it waits.
+  run("git", "reset", "--hard", before);
+  if (!confirm(`Publish a ${type} release to npm?`)) return false;
+  assertClean();
+  adoptUnmergedRelease();
+  return true;
+}
+
 try {
   assertReady();
+  const before = read("git", "rev-parse", "HEAD");
   const adopted = adoptUnmergedRelease();
   const recommendation = await new Bumper().loadPreset("conventionalcommits").bump(recommendBump);
 
   if (!("releaseType" in recommendation)) {
     console.log("No release-worthy Conventional Commits found; skipping publish.");
     if (adopted) pushBranch();
-  } else if (process.env.CI || confirm(`Publish a ${recommendation.releaseType} release to npm?`)) {
+  } else if (confirmRelease(recommendation.releaseType, before)) {
     publish(recommendation.releaseType);
     pushBranch();
   }
