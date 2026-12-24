@@ -64,17 +64,27 @@ jobs:
       - name: "🔒 Check master is still the verified commit"
         id: tip
         run: |
-          TIP=$(git rev-parse HEAD)
+          # A push since the checkout supersedes this run; HEAD stays on what was checked out.
+          git fetch --quiet origin master
+          TIP=$(git rev-parse origin/master)
           # A tip that only adds the version bump of an earlier release has the same verified code.
           CHANGES=$(git diff -I'"version":' "$GITHUB_SHA" HEAD)
-          if [ -z "$CHANGES" ]; then
+          if [ "$(git rev-parse HEAD)" = "$TIP" ] && [ -z "$CHANGES" ]; then
             echo "verified=true" >> "$GITHUB_OUTPUT"
-          elif [ "$(gh run list --workflow release.yml --commit "$TIP" --json databaseId --jq length)" -gt 0 ]; then
-            echo "::notice::Skipped: master moved on to $TIP, whose own run releases these changes too."
-          else
-            echo "::error::master moved on to $TIP, which has no Release run (skip-ci commit?). Start one by hand."
-            exit 1
+            exit 0
           fi
+          # Release commits have no run of their own, so look below them for the commit that was verified.
+          for COMMIT in $(git rev-list --first-parent "$GITHUB_SHA..$TIP"); do
+            CHANGES=$(git diff -I'"version":' "$COMMIT" "$TIP")
+            [ -z "$CHANGES" ] || break
+            RUNS=$(gh run list --workflow release.yml --commit "$COMMIT" --json databaseId --jq length)
+            if [ "$RUNS" -gt 0 ]; then
+              echo "::notice::Skipped: master moved on to $TIP. The Release run for $COMMIT covers these changes."
+              exit 0
+            fi
+          done
+          echo "::error::master moved on to $TIP, and no Release run covers it (skip-ci commit?). Start one by hand."
+          exit 1
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -100,17 +110,6 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: "🔖 Ensure release tag"
-        if: steps.release.outputs.created == 'true'
-        run: |
-          TAG="v${{ steps.package.outputs.version }}"
-          if git ls-remote --exit-code --refs origin "refs/tags/$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists."
-          else
-            git tag "$TAG"
-            git push origin "$TAG"
-          fi
 
       - name: "🎉 Create GitHub Release"
         if: steps.release.outputs.created == 'true'

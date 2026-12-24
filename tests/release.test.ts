@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
+import { parse } from "yaml";
+
 const script = join(import.meta.dirname, "..", "scripts", "release.ts");
 const npm = Bun.which("npm");
 setDefaultTimeout(30_000);
@@ -287,6 +289,65 @@ describe.skipIf(process.platform === "win32" || !npm)("release script", () => {
     expect(out).toContain("Merge it by hand");
     expect(git("status", "-sb", "--porcelain")).toBe("## master...origin/master");
     expect(npmCalls()).toBe("");
+  });
+
+  describe("workflow check of the master tip", () => {
+    const workflow = parse(
+      readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "release.yml"), "utf8"),
+    ) as { jobs: { release: { steps: { id?: string; run?: string }[] } } };
+    const check = workflow.jobs.release.steps.find((step) => step.id === "tip")?.run ?? "";
+    const change = (message: string) => {
+      writeFileSync(join(repo, "code.js"), `${message}\n`);
+      git("commit", "-am", message);
+      git("push");
+      return git("rev-parse", "HEAD");
+    };
+    function checkTip(sha: string, commitsWithRun: string[] = []) {
+      writeFileSync(join(dir, "runs"), commitsWithRun.join("\n"));
+      writeFileSync(join(dir, "bin", "gh"), `#!/bin/sh\ngrep -c "$6" "${dir}/runs" || true\n`, { mode: 0o755 });
+      const output = join(dir, "output");
+      writeFileSync(output, "");
+      const { code, out } = sh(["bash", "-e", "-c", check], repo, { GITHUB_SHA: sha, GITHUB_OUTPUT: output });
+      return { code, out, verified: readFileSync(output, "utf8") === "verified=true\n" };
+    }
+
+    it("accepts the verified commit, also below its own release commit", () => {
+      const sha = change("fix: a");
+      expect(checkTip(sha)).toMatchObject({ code: 0, verified: true });
+      expect(nextRun().code).toBe(0);
+      expect(checkTip(sha)).toMatchObject({ code: 0, verified: true });
+    });
+
+    it("skips a re-run after a later commit was released", () => {
+      const old = change("fix: a");
+      const newer = change("fix: b");
+      expect(nextRun().code).toBe(0);
+      expect(git("rev-parse", "HEAD")).not.toBe(newer);
+      expect(checkTip(old, [newer])).toMatchObject({ code: 0, verified: false, out: expect.stringContaining(newer) });
+    });
+
+    it("skips when master moved after the checkout", () => {
+      const old = change("fix: a");
+      const newer = change("fix: b");
+      git("reset", "--hard", old);
+      expect(checkTip(old, [newer])).toMatchObject({ code: 0, verified: false });
+      expect(git("rev-parse", "HEAD")).toBe(old);
+    });
+
+    it("fails when no run covers the code on master", () => {
+      const old = change("fix: a");
+      const covered = change("fix: b");
+      change("fix: c [skip ci]");
+      expect(checkTip(old, [covered])).toMatchObject({ code: 1, verified: false });
+    });
+
+    it("never accepts an unverified checkout, even if master was reset to the verified commit", () => {
+      const old = change("fix: a");
+      const unverified = change("fix: b");
+      git("push", "--force", "origin", `${old}:master`);
+      expect(git("rev-parse", "HEAD")).toBe(unverified);
+      expect(checkTip(old)).toMatchObject({ code: 1, verified: false });
+    });
   });
 
   it.each<[string, () => void]>([
