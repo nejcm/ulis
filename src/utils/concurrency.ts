@@ -1,9 +1,5 @@
 import { throwIfAborted } from "./interrupt.js";
 
-/**
- * Run `runItem` over `items` with at most `concurrency` in flight at once, preserving input order
- * in the returned results regardless of completion order.
- */
 export async function runBounded<T, U>(
   items: readonly T[],
   concurrency: number,

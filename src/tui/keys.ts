@@ -1,8 +1,3 @@
-/**
- * The key-dispatch state machine: {@link handleTuiKey} and every per-screen `handle*Key`, plus
- * the text-input helpers and navigation used to get between screens. Depends on `./keys-review.js`
- * for the install/preset-install review screens; that module does not depend back on this one.
- */
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -55,10 +50,6 @@ import {
 
 export interface CustomSourceTextInputKeyResult {
   readonly effect: TuiEffect;
-  /**
-   * When true, the caller should consume the key and skip default editing /
-   * bubbling instead of letting the input renderable handle it.
-   */
   readonly preventDefault: boolean;
 }
 
@@ -99,8 +90,7 @@ export function handleTuiKey(state: TuiState, key: string): TuiEffect {
     return navigateBack(state);
   }
 
-  // Path row uses the focused input renderable; typing is driven by its change
-  // event, not by this root key handler.
+  // Typing reaches the path row through the input's change event, not through this handler.
   if (isPathInputScreen(state.screen) && state.cursor === 0) {
     return { type: "none" };
   }
@@ -195,9 +185,7 @@ function handlePlanKey(state: TuiState, key: string): TuiEffect {
   const items = planItems(state);
   moveCursor(state, key, items.length - 1);
   const item = items[state.cursor];
-  // Defensive, not redundant: `moveCursor` returns without touching the cursor for any
-  // non-navigation key, so a cursor left over from a previous, longer flow can still be
-  // out of range here.
+  // `moveCursor` ignores other keys, so a cursor left over from a longer flow can still be out of range.
   if (!item) return { type: "none" };
 
   if (item.id === "backup" && isToggleKey(key)) {
@@ -306,7 +294,6 @@ function applyFlowDefaults(state: TuiState, flow: TuiFlow): TuiEffect {
     state.destinationMode = "project";
   }
   if (flow !== "presetsOnly") {
-    // Drop a preset location chosen for the presets-only flow so it cannot leak into this one.
     state.presetSourceMode = "auto";
     state.customPresetSource = "";
   }
@@ -338,7 +325,6 @@ function handleSourceKey(state: TuiState, key: string): TuiEffect {
   return { type: "none" };
 }
 
-/** Called from TextInput `onKeyPress` when editing the custom path (cursor on path row). */
 export function handleCustomSourceTextInputKey(
   state: TuiState,
   key: string,
@@ -374,7 +360,6 @@ export function handleCustomSourceTextInputKey(
   return { effect: { type: "none" }, preventDefault: false };
 }
 
-/** Sync the editor value from the input renderable's change event on the custom path screen. */
 export function applyCustomSourceTextInputChange(state: TuiState, value: string): void {
   if (!isPathInputScreen(state.screen)) return;
   state.textInput = value;
@@ -406,8 +391,6 @@ function commitCustomPresetSourceIfValid(state: TuiState, cwd: string): TuiEffec
     return { type: "none" };
   }
   if (isRemoteSource(rawValue)) {
-    // A remote preset ref is a ref, not a root to scan: there is nothing to list until it is
-    // cloned, so it is resolved at action time instead of here.
     state.customPresetSource = rawValue;
     state.presetSourceMode = "custom";
     state.screen = "presets";
@@ -518,7 +501,6 @@ function handleMissingSourceKey(state: TuiState, key: string): TuiEffect {
     return { type: "initSource" };
   }
 
-  // "Choose a different source" is always the first selectable action item
   const isChooseDifferent =
     (state.sourceMode === "custom" && state.cursor === 0) || (state.sourceMode !== "custom" && state.cursor === 1);
 
@@ -575,8 +557,6 @@ function startOrMissingSource(state: TuiState, action: Exclude<TuiAction, "init"
   }
 
   if (action === "build" && planSource(state).remote) {
-    // `ulis build` refuses a remote source, so running it would only leak the URL - credentials
-    // included - into the child's argv on the way to a guaranteed error.
     state.notice =
       "Build writes generated output into the source tree, so it cannot run against a remote source. Use Install instead.";
     return { type: "none" };
@@ -590,10 +570,6 @@ function startOrMissingSource(state: TuiState, action: Exclude<TuiAction, "init"
   }
 
   if (action === "install") {
-    // A remote source must show what it will run before it runs it, and that list only exists once
-    // the tree is cloned - so the clone happens on the way into the review screen.
-    // `remotePresetRef` is presets-only, which `handlePlanKey` routes to `openPresetInstallReview`
-    // before it reaches here; it stays as the single "is anything remote?" test at this gate.
     if (planSource(state).remote || remotePresetRef(state)) {
       return { type: "prepareRemoteInstall", action: "install" };
     }

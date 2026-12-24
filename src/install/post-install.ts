@@ -50,15 +50,7 @@ export function skillNpxArgs(
   ];
 }
 
-/**
- * argv for one `extensions.yaml` entry. `--` ends option parsing so a name is read as a package even
- * if it looks like a flag; both runners accept it (verified against npx 11 and bun 1.3).
- *
- * It is only load-bearing for `npx`, which resolves everything after `--` as a package spec. `bunx`
- * accepts `--` but keeps parsing its own flags past it (`bunx -- --version` still prints bun's
- * version), so what actually covers bunx is `PackageNameSchema`
- * (`src/schema/shared.ts`) refusing a name that starts with `-` at the input contract. Shared with the preview so the two cannot drift.
- */
+// `--` only protects `npx`: `bunx` keeps parsing flags after it, so `PackageNameSchema` refuses a leading `-`.
 export function extensionRunnerArgs(extension: { name: string; args?: readonly string[] }): string[] {
   return ["--", extension.name, ...(extension.args ?? [])];
 }
@@ -155,8 +147,7 @@ export async function installExtensions(
   for (const extension of extensions) {
     throwIfAborted(signal);
     const args = extensionRunnerArgs(extension);
-    // Same formatting as the trust preview: a raw argv here could print a credential, or use
-    // terminal controls to erase the preview the user just approved.
+    // Formatted like the trust preview: raw argv could print a credential or erase that preview.
     logInfo(logger, `Will run: ${formatCommandPreview([runner, ...args])}`);
 
     const name = `${platform}: ${extension.key ?? extension.name}`;

@@ -7,12 +7,7 @@ import { blockedCommandHooks } from "../../shared/security-hooks.js";
 import { partitionReservedExtras, serializeYamlFrontmatter } from "../../shared/yaml.js";
 import type { FileArtifact } from "../../types.js";
 
-/**
- * Every frontmatter key this generator may emit, reserved against pass-through extras whether or
- * not a given agent produces it. Reserving only what one run emitted would leave `hooks` free on
- * any agent that declared none — the exact field the security policy fills in — so the list is
- * declared once here and checked against the built object below.
- */
+// List every key this generator can emit, even if few agents do: an extra must never claim `hooks`.
 const CLAUDE_GENERATED_KEYS = new Set([
   "name",
   "description",
@@ -32,12 +27,10 @@ const CLAUDE_GENERATED_KEYS = new Set([
   "initialPrompt",
 ]);
 
-/** Serialize the YAML frontmatter block for a Claude subagent. */
 function subagentFrontmatter(agent: ParsedAgent): string {
   const { frontmatter: fm } = agent;
   const claudePlatform = fm.platforms?.claude;
 
-  // Destructure known/specially-handled fields; the rest pass through verbatim.
   const {
     enabled: _enabled,
     model: _model,
@@ -47,8 +40,6 @@ function subagentFrontmatter(agent: ParsedAgent): string {
     ...claudeExtra
   } = (claudePlatform ?? {}) as Record<string, unknown>;
 
-  // Built as a plain object and serialized once: every value — including the pass-through extras —
-  // goes through the shared escaping path, so none of them can forge a sibling frontmatter key.
   const data: Record<string, unknown> = {};
 
   data.name = agent.name;
@@ -130,8 +121,6 @@ function subagentFrontmatter(agent: ParsedAgent): string {
   if (fm.skills && fm.skills.length > 0) data.skills = [...fm.skills];
   if (fm.mcpServers && fm.mcpServers.length > 0) data.mcpServers = [...fm.mcpServers];
 
-  // Merge explicit hooks with blocked-command hooks derived from security policy. The derivation
-  // lives in `blockedCommandHooks` so the trust preview enumerates exactly what is generated here.
   const mergedPreToolUse = [...(fm.hooks?.PreToolUse ?? []), ...blockedCommandHooks(fm.security)];
   const mergedHooks = {
     ...(fm.hooks ?? {}),
@@ -154,16 +143,12 @@ function subagentFrontmatter(agent: ParsedAgent): string {
   if (fm.color) data.color = fm.color;
   if (claudePlatform?.initialPrompt) data.initialPrompt = claudePlatform.initialPrompt;
 
-  // Keeps `CLAUDE_GENERATED_KEYS` honest: a field added above but not declared there would other-
-  // wise be reserved on the runs that emit it and claimable by an extra on the runs that do not.
   for (const key of Object.keys(data)) {
     if (!CLAUDE_GENERATED_KEYS.has(key)) {
       throw new Error(`Claude frontmatter key is not declared in CLAUDE_GENERATED_KEYS: ${key}`);
     }
   }
 
-  // Pass-through extras land last, and an extra that names a key ULIS owns is dropped: the
-  // generated `hooks` and `tools` carry the security policy, so the source side must not win.
   const { extras, notes } = partitionReservedExtras(claudeExtra, CLAUDE_GENERATED_KEYS);
   Object.assign(data, extras);
 

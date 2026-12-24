@@ -26,8 +26,6 @@ describe("formatLogMessage", () => {
     expect(failure.replace(ANSI_REGEX, "")).toBe("Failed to install codex skill: microsoft/playwright-cli (exit 1)");
   });
 
-  // Remote-derived names reach this sink from paths that do not sanitize (the build path, the
-  // generator writer), long before the trust gate runs - so escaping happens here, once.
   it("escapes terminal control sequences in untrusted text", () => {
     const ESC = String.fromCharCode(27);
 

@@ -14,13 +14,8 @@ export const PLATFORMS = [
 
 export type Platform = (typeof PLATFORMS)[number];
 
-/**
- * Per-OS path segment relative to the destination base (`userHome` for global, project root for local).
- * Keys are `process.platform` values (`win32`, `linux`, `darwin`, …). Use `default` when several OSes share the same path.
- */
 export type OsDirMap = Partial<Record<NodeJS.Platform, string>> & { default?: string };
 
-/** Single relative path for every OS, or an OS-keyed map (see {@link OsDirMap}). */
 export type PlatformDirSegment = string | OsDirMap;
 
 export type PlatformDirsEntry = {
@@ -71,24 +66,15 @@ export function resolvePlatformDirSegment(segment: PlatformDirSegment): string {
   return dir;
 }
 
-/**
- * Check whether a raw string maps to a supported platform id.
- */
 export function isPlatform(value: string): value is Platform {
   return (PLATFORMS as readonly string[]).includes(value);
 }
 
-/**
- * Return platforms in canonical order with duplicates removed.
- */
 export function uniquePlatforms(values: readonly Platform[]): Platform[] {
   const selected = new Set(values);
   return PLATFORMS.filter((platform) => selected.has(platform));
 }
 
-/**
- * Parse comma-delimited platform CLI input and validate platform ids.
- */
 export function parsePlatformList(rawValues: readonly string[]): Platform[] {
   const parsedValues = rawValues.flatMap((value) =>
     value
@@ -105,9 +91,6 @@ export function parsePlatformList(rawValues: readonly string[]): Platform[] {
   return uniquePlatforms(parsedValues as Platform[]);
 }
 
-/**
- * Resolve the target config directory for a platform in home vs project mode.
- */
 export function platformConfigDir(platform: Platform, destBase: string, userHome: string = homedir()): string {
   const entry = PLATFORM_DIRS[platform];
   const segment = isSamePath(destBase, userHome)
@@ -116,9 +99,6 @@ export function platformConfigDir(platform: Platform, destBase: string, userHome
   return join(destBase, segment);
 }
 
-/**
- * Compare filesystem paths in a platform-safe way.
- */
 export function isSamePath(a: string, b: string): boolean {
   const left = resolve(a);
   const right = resolve(b);

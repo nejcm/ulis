@@ -42,7 +42,6 @@ import {
 } from "./manifest.js";
 import type { InstallContext } from "./types.js";
 
-/** Enough to clear a same-second collision; a run needing more has a directory full of backups. */
 const MAX_BACKUP_ATTEMPTS = 100;
 
 const PLATFORM_INSTALL_SKIP_NAMES: Readonly<Record<Platform, ReadonlySet<string>>> = Object.fromEntries(
@@ -284,7 +283,6 @@ export async function installDevin(
 
   logHeader(context, `Installing ${PLATFORM_LABELS.devin}`);
   backupDirectory(targetDir, context);
-  // Beside the config backup: nothing in ~/.devin/ outside rules/ is written.
   if (globalRulesDir && context.backup && existsSync(globalRulesDir)) {
     ensureDir(dirname(targetDir));
     backupDirectory(globalRulesDir, context, `${targetDir}-rules`);
@@ -307,8 +305,7 @@ export async function installDevin(
   writePlatformPreservedNativeConfigs("devin", preservedConfigs, context, onWritten);
   warnIfCommentsLost();
 
-  // Global rules load from ~/.devin/rules, outside the config root, so a second pass writes them there
-  // and both sweeps wait until both passes have written.
+  // Global rules load from ~/.devin/rules, so a second pass writes them and both sweeps wait for it.
   const configRoot = {
     // Unswept too: a `rules/` an earlier install left here stays, unmanaged.
     skipNames: globalRulesDir
@@ -490,7 +487,6 @@ function writePlatformPreservedNativeConfigs(
       if (existsSync(entry.generatedPath)) onWritten?.(basename(entry.generatedPath));
     }
   } catch (error) {
-    // Same treatment the parse error gets above: a diagnosable message reaches the user intact.
     if (error instanceof UnsafeNativeConfigPathError) throw new InstallError(error.message, error);
     throw new InstallError(`Failed to write preserved native config for ${platform}`, error);
   }
@@ -532,23 +528,10 @@ interface BackupResult {
   readonly skipped: readonly string[];
 }
 
-/**
- * Copy `sourcePath` to the first backup name nothing is using, and return it plus any entry inside
- * it that a plain copy cannot reproduce - a live socket or FIFO, the shape a backup of a running
- * platform's config directory can contain (Codex's `ipc.sock`, for one). Skipped rather than failed:
- * the entry is process state, not configuration, and a backup missing it is still worth having
- * rather than aborting the platform's install over a file the backup was never going to restore
- * anyway.
- *
- * Never to a name already taken: the timestamp resolves to the second, so two installs moments
- * apart compute the same one, and overwriting would delete the earlier backup - or, for a name that
- * happened to exist already, whatever was there. `copyToNewPath` also refuses to write through a
- * symbolic link, which this predictable name is otherwise a fine place to plant.
- */
+// Timestamps resolve to the second, so two quick installs compute the same name; never overwrite a backup.
 function copyToUnusedBackupPath(sourcePath: string, context: InstallContext, backupBase = sourcePath): BackupResult {
   const skipped: string[] = [];
-  // A symlinked root (`~/.codex -> dotfiles/codex`) copied as a link would back up the live tree the
-  // install is about to change; nested links are still copied as links.
+  // Copied as a link, a symlinked root (`~/.codex -> dotfiles/codex`) would back up the tree about to change.
   const contentPath = lstatSync(sourcePath).isSymbolicLink() ? realpathSync(sourcePath) : sourcePath;
   for (let attempt = 1; attempt <= MAX_BACKUP_ATTEMPTS; attempt += 1) {
     const candidate = backupPath(backupBase, context.timestamp, attempt);

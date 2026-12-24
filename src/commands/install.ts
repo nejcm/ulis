@@ -18,13 +18,9 @@ export interface InstallCmdOptions extends BuildCmdOptions {
   readonly runner?: "npx" | "bunx";
   readonly extensions?: boolean;
   readonly skipExternalSkills?: boolean;
-  /** Home directory override. Defaults to `os.homedir()`. Used for tests. */
   readonly homeDir?: string;
 }
 
-/**
- * Detect destination collisions, optionally confirm, then install generated configs.
- */
 export async function installCmd(options: InstallCmdOptions = {}): Promise<void> {
   const presetNames = options.preset ? parsePresetNames(options.preset) : [];
   const guard = createInterruptGuard(
@@ -43,8 +39,6 @@ export async function installCmd(options: InstallCmdOptions = {}): Promise<void>
     );
     const { sourceDir, destBase, mode } = resolved;
     guard.onCleanup(resolved.cleanup);
-    // The temp directory is meaningless to the user; name the repository instead - minus any
-    // credentials the URL carried.
     const remoteLabel = mode === "remote" && options.source ? redactUserinfo(options.source) : undefined;
 
     const targets = parseTargets(options) ?? PLATFORMS;
@@ -57,8 +51,7 @@ export async function installCmd(options: InstallCmdOptions = {}): Promise<void>
     );
     guard.onCleanup(cleanupPresets);
 
-    // `--global` forces global skill scope. Otherwise runInstall derives it from the destination
-    // layout, including the case where a project destination is the user home.
+    // Undefined, not false: runInstall then derives the scope, since a project destination can be the home directory.
     const globalInstall = options.global === true ? true : undefined;
     const collisions = detectInstallCollisions(destBase, targets, options.homeDir);
     if (collisions.length > 0 && !options.yes) {
@@ -68,8 +61,7 @@ export async function installCmd(options: InstallCmdOptions = {}): Promise<void>
       }
       const confirmed = await confirm("Continue?");
       if (!confirmed) {
-        // Thrown rather than returned: a declined prompt is exit code 1 (see docs/CLI.md), and a
-        // closed stdin declines, so a scripted run must not read as a successful install.
+        // Thrown, not returned: a declined prompt must exit 1 (docs/CLI.md).
         throw new Error("Aborted by user.");
       }
     }

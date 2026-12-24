@@ -41,9 +41,6 @@ import { legacyRootRecordPath, readRecordedRemoteSources } from "./utils/provena
 
 export type { Runner } from "./install/types.js";
 
-/**
- * Install generated per-platform configs from source to destination base directory.
- */
 export async function runInstall(options: InstallOptions): Promise<readonly Platform[]> {
   const logger = options.logger ?? defaultLogger;
   const sourceDir = resolve(options.sourceDir);
@@ -54,23 +51,11 @@ export async function runInstall(options: InstallOptions): Promise<readonly Plat
   const globalInstall = resolveGlobalInstall({ ...options, destBase, userHome });
   const backup = options.backup ?? false;
   const prune = options.prune ?? true;
-  // A remote source never gets to skip the build. The trust gate previews what `generate()` would
-  // produce; installing `outputDir` instead would install whatever a `generated/` tree committed to
-  // the repository happens to hold, which the gate has never looked at - the preview and the install
-  // would be reading different bytes. A committed `generated/` tree has no legitimate use in a
-  // source anyway, so removing the divergence beats mirroring it in a second code path.
+  // A remote source always rebuilds: the trust gate never looked at a committed `generated/` tree.
   const remoteInTheMix = (options.remoteSources?.length ?? 0) > 0;
   const rebuild = remoteInTheMix || (options.rebuild ?? false);
 
-  // `remoteInTheMix` is only true when this run itself resolved a remote preset, which forces
-  // `rebuild` above regardless of `--skip-rebuild`. So whenever `rebuild` is still false here, this
-  // run resolved nothing remote of its own - if any platform this run is about to install was
-  // nonetheless built from a remote source (a prior `build --preset <url>`, say), there is no clone
-  // left to rebuild from and no fresh preview to gate on. Refuse rather than install it unreviewed.
-  // Scoped to `platforms`: a record naming only a platform this run does not touch must not block it.
-  // Runs even when `platforms` ends up empty below - harmless in practice only because the "No
-  // platforms selected" early return two blocks down makes an empty list a no-op either way. That
-  // coupling is incidental, not load-bearing: don't rely on it if this check ever moves.
+  // No clone is left to rebuild or preview here, so refuse platforms last built from a remote source.
   if (!rebuild) {
     const legacyPath = legacyRootRecordPath(outputDir);
     if (existsSync(legacyPath)) {
@@ -93,18 +78,12 @@ export async function runInstall(options: InstallOptions): Promise<readonly Plat
     }
   }
 
-  // A remote source's `.env` is remote-controlled and must not outlive this install in a long-lived
-  // process (the TUI runs installs in-process). `loadDotEnv` only ever adds keys, so dropping the
-  // keys it added is a complete restore.
+  // The TUI installs in-process, so keys added from a `.env` must not outlive this run.
   const preexistingEnvKeys = new Set(Object.keys(process.env));
 
   try {
     // Inside the `try`: the first call can have added keys before the second one throws.
     loadDotEnv(destBase);
-    // A cloned source's `.env` is written by whoever owns the repository and serves no purpose the
-    // destination's own `.env` does not already serve, so it is not read at all. Otherwise any remote
-    // contributor arms the denylist: a local source's `.env` loses its loader-steering keys for this
-    // run when a remote preset is in the mix - the over-strict direction is the safe one.
     const sourceIsRemote = options.sourceIsRemote ?? false;
     if (!sourceIsRemote) {
       loadDotEnv(sourceDir, process.env, { untrusted: (options.remoteSources?.length ?? 0) > 0 });
@@ -144,17 +123,9 @@ export async function runInstall(options: InstallOptions): Promise<readonly Plat
     const runner = resolveRunner({ cliFlag: options.runner, configValue: ulisConfig.runner });
     const previewInputs: PreviewInputs = { sourceDir, presets: options.presets ?? [], platforms, destBase, userHome };
 
-    // The gate runs before the build, not only before the copy. `runBuild` writes the remote-authored
-    // merged tree into `<source>/generated/`, so gating after it would leave remote-authored files in
-    // the user's own repository whatever they answered - "declining installs nothing" has to be true
-    // of the source tree too, not only of the destinations. The preview regenerates in memory and
-    // never reads that tree, so it loses nothing by going first. The list agreed to here is handed
-    // to `installGeneratedOutput` as the approved one, which re-checks it against a plan rebuilt
-    // after the build: consent and execution still compare, they just now bracket the build.
+    // Before the build, which writes remote-authored files into the user's own source tree.
     let approvedCommands = options.approvedCommands;
     if (remoteInTheMix) {
-      // Same reason as the checkpoint in `installGeneratedOutput`: a user who has already pressed
-      // Ctrl-C must not be shown a "Run these commands?" question on the way out.
       throwIfAborted(options.signal);
       const approved = await confirmRemoteCommands({
         plan: {
@@ -228,9 +199,6 @@ export async function runInstall(options: InstallOptions): Promise<readonly Plat
   }
 }
 
-/**
- * Install selected presets as the complete source without requiring a base source tree.
- */
 export async function runPresetInstall(options: PresetInstallOptions): Promise<readonly Platform[]> {
   const logger = options.logger ?? defaultLogger;
   const presets = options.presets;
@@ -249,7 +217,6 @@ export async function runPresetInstall(options: PresetInstallOptions): Promise<r
   const runner = resolveRunner({ cliFlag: options.runner });
   const tempRoot = mkdtempSync(join(tmpdir(), "ulis-preset-install-"));
   const outputDir = join(tempRoot, ULIS_GENERATED_DIRNAME);
-  // Same reason as `runInstall`: the TUI installs in-process, so a `.env` must not outlive the run.
   const preexistingEnvKeys = new Set(Object.keys(process.env));
 
   try {
@@ -270,14 +237,11 @@ export async function runPresetInstall(options: PresetInstallOptions): Promise<r
     const analysis = analyzePresets({ presets, logger });
     const remoteUrls = presets.flatMap((preset) => (preset.remoteUrl ? [preset.remoteUrl] : []));
     for (const target of platforms) {
-      // `generate` and `writeResult` are synchronous; same reason as the install loop below.
       await yieldToEventLoop();
       throwIfAborted(options.signal);
       const outDir = join(outputDir, target);
       const result = generate(target, analysis.project);
       if (!result) throw new Error(`No generator registered for platform: ${target}`);
-      // This temporary tree is removed in `finally`; the marker keeps `writeResult` uniform but is
-      // not read by the preset install path.
       writeResult(result, outDir, target, logger, remoteUrls);
     }
 
@@ -327,14 +291,8 @@ export async function runPresetInstall(options: PresetInstallOptions): Promise<r
 
 /** Returns false when the trust gate was declined, otherwise the failed post-install command count. */
 async function installGeneratedOutput(options: GeneratedInstallOptions): Promise<number | false> {
-  // The trust gate, before anything reaches the destination. Everything below either spawns a
-  // command the remote source chose or writes a file the host agent loads as behaviour - a `.mcp.json`
-  // server it spawns on next launch, a `raw/` hook fragment it runs on next session start. Gating
-  // after the writes would leave the payload on disk no matter the answer, so declining here has to
-  // mean nothing is installed at all. Both runInstall and runPresetInstall funnel through here.
-  // A run that reaches here after an interrupt is a user who already said stop; putting a
-  // "Run these commands?" question to them is answering the wrong question.
   throwIfAborted(options.signal);
+  // Before any write: the host agent runs some of the installed files on its own.
   if (
     !(await confirmRemoteCommands({
       plan: {
@@ -385,8 +343,6 @@ async function installGeneratedOutput(options: GeneratedInstallOptions): Promise
   const failedExtensions: string[] = [];
   try {
     for (const platform of options.platforms) {
-      // Every installer below is synchronous, so without this the loop never returns to the event
-      // loop and the checkpoint on the next line cannot see a Ctrl-C that landed mid-write.
       await yieldToEventLoop();
       throwIfAborted(options.signal, failures[0]?.error);
       const platformOwnership = ownership.get(platform);

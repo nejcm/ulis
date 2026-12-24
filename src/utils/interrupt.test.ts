@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 
 import { createInterruptGuard, __test } from "./interrupt.js";
 
-/** Fire the handler the guard registered, without raising a real signal. */
 function fireSignal(signal: NodeJS.Signals): void {
   (process.listeners(signal).at(-1) as ((value: string) => void) | undefined)?.(signal);
 }
@@ -11,7 +10,6 @@ function pressCtrlC(): void {
   fireSignal("SIGINT");
 }
 
-/** Record interrupt exits instead of stopping the test runner. */
 function captureExit(): { exits: number; restore: () => void } {
   const original = __test.exitOnInterrupt;
   const state = { exits: 0, restore: () => void (__test.exitOnInterrupt = original) };
@@ -20,10 +18,6 @@ function captureExit(): { exits: number; restore: () => void } {
 }
 
 describe("createInterruptGuard", () => {
-  // Removing a temp tree throws often enough to matter (EBUSY/EPERM on Windows, ENOTEMPTY on a
-  // network mount), and `installCmd` registers two cleanups. Before this was isolated, the first
-  // throw stranded the second, skipped `offInterrupt` (leaking three process listeners) and
-  // dropped a deferred interrupt exit.
   it("runs every cleanup and still deregisters when one throws", () => {
     const before = process.listenerCount("SIGINT");
     const guard = createInterruptGuard(true);
@@ -50,7 +44,7 @@ describe("createInterruptGuard", () => {
     try {
       await guard.track(async () => void pressCtrlC());
       expect(guard.signal?.aborted).toBe(true);
-      expect(exit.exits).toBe(0); // deferred until the in-flight work unwound
+      expect(exit.exits).toBe(0);
 
       guard.release();
       expect(exit.exits).toBe(1);
@@ -59,8 +53,6 @@ describe("createInterruptGuard", () => {
     }
   });
 
-  // The handlers cover every termination signal, so a swallowed repeat leaves the process
-  // stoppable only by SIGKILL while a wedged clone runs down its timeout.
   it("force-quits on a second interrupt while the first is still unwinding", async () => {
     const before = process.listenerCount("SIGINT");
     const exit = captureExit();
@@ -69,14 +61,13 @@ describe("createInterruptGuard", () => {
 
     try {
       await guard.track(async () => {
-        pressCtrlC(); // aborts the in-flight work
-        pressCtrlC(); // force quit
+        pressCtrlC();
+        pressCtrlC();
       });
 
       expect(exit.exits).toBe(1);
       expect(process.listenerCount("SIGINT")).toBe(before);
 
-      // The exit already happened; `release` must not exit a second time.
       guard.release();
       expect(exit.exits).toBe(1);
     } finally {
@@ -84,8 +75,6 @@ describe("createInterruptGuard", () => {
     }
   });
 
-  // Without the early return the delegating branch falls through to the default handler, which
-  // aborts and exits the process behind the owner's back.
   it("delegates every termination signal instead of aborting or exiting", () => {
     const exit = captureExit();
     const signals: string[] = [];

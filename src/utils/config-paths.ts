@@ -21,10 +21,8 @@ export function pickConfigPaths(source: unknown, paths: readonly ConfigPath[]): 
   return result;
 }
 
-/** Copy `source` with the given paths removed, preserving atomic values. */
 export function omitConfigPaths(source: unknown, paths: readonly ConfigPath[]): Record<string, unknown> {
   if (!isPlainObject(source)) return {};
-  // Empty path => caller wants to drop the entire object; honor it.
   if (paths.some((p) => p.length === 0)) return {};
   const result = { ...source };
   for (const path of paths) {

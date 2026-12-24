@@ -87,8 +87,7 @@ export async function presetInstallCmd(
       }
       const confirmed = await confirm("Continue?");
       if (!confirmed) {
-        // Thrown rather than returned: a declined prompt is exit code 1 (see docs/CLI.md), and a
-        // closed stdin declines, so a scripted run must not read as a successful install.
+        // Thrown, not returned: a declined prompt must exit 1 (docs/CLI.md).
         throw new Error("Aborted by user.");
       }
     }

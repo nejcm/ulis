@@ -10,13 +10,6 @@ type RunTuiOptions = Omit<TuiControllerOptions, "interruptGuard"> & {
   readonly onController?: (controller: TuiController) => void;
 };
 
-/**
- * Start the interactive ULIS terminal UI.
- *
- * Requires Bun: OpenTUI's renderer is backed by a native library that is only
- * reachable through Bun's FFI. `commands/tui.ts` re-launches this module under
- * Bun when the CLI itself is running on Node.
- */
 export async function runTui(options: RunTuiOptions = {}): Promise<void> {
   const { createRenderer, onController, ...controllerOptions } = options;
   const exit = options.exit ?? ((code: number) => process.exit(code));
@@ -27,8 +20,7 @@ export async function runTui(options: RunTuiOptions = {}): Promise<void> {
     interruptedCode = code;
     if (controller) {
       void controller.shutdown(code).catch(() => {
-        // Shutdown is what turns the UI off and calls `exit`. If it rejects, nothing else will:
-        // the process would stay alive with rendering already disabled.
+        // Shutdown turns the UI off and exits; if it rejects, nothing else ends the process.
         guard.release();
         exit(code);
       });
@@ -47,10 +39,7 @@ export async function runTui(options: RunTuiOptions = {}): Promise<void> {
           exitOnCtrlC: false,
           useMouse: true,
           targetFps: 30,
-          // OpenTUI would otherwise register its own handler for eight signals, including four the
-          // guard does not own, and tear the renderer down underneath an in-flight shutdown. Its
-          // `beforeExit` listener is registered separately, so a normal exit still restores the
-          // terminal.
+          // OpenTUI would otherwise handle these signals itself and tear the renderer down during a shutdown.
           exitSignals: [],
         }))
     )();

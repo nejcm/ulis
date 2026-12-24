@@ -1,12 +1,3 @@
-/**
- * Turns `ViewPane`/`ViewRow` plus `THEME` into OpenTUI renderables. Exported surface is
- * `createPane` (builds a scroll region), `fillPane` (populates it row by row) and `rowId`
- * (the id scheme both share, needed by callers to address rows by position); `createRow` and
- * `createOptionRow` are internal helpers `fillPane` uses and stay module-local. No app state -
- * callers own the pane/scroll bookkeeping (`app.ts` keeps its own `paneScrolls` map) and pass
- * `onActivateRow` and `onCopyRow` callbacks for the places a row needs to reach back into app
- * state (a mouse click on an option row or on a copyable text row).
- */
 import {
   BoxRenderable,
   ScrollBoxRenderable,

@@ -21,8 +21,7 @@ const { copyLeaf, reserveDirectory, unlinkManagedEntry } = __test;
 
 afterEach(cleanupTempRoots);
 
-// A real listening unix socket, not just a path that looks like one: `cpSync` and `lstat` both need
-// an actual socket inode to reproduce what trips over `~/.codex/ipc/ipc.sock` in production.
+// `cpSync` and `lstat` need a real socket inode to reproduce the failure.
 function listenOnUnixSocket(path: string): Promise<Server> {
   return new Promise((resolve, reject) => {
     const server = createServer();
@@ -31,9 +30,6 @@ function listenOnUnixSocket(path: string): Promise<Server> {
   });
 }
 
-// fs.ts: the destination-mutation safety rules - symlink refusal at a destination path, exclusive
-// creation, mode preservation, the sweep ordering around the copy, narrow (non-recursive) removal of
-// managed entries, and the filesystemIdentity seam manifest.ts relies on.
 describe("backupPath", () => {
   it("names the first attempt with no discriminator", () => {
     expect(backupPath("/root/foo.md", "2024-01-01T00-00-00")).toBe("/root/foo.md.2024-01-01T00-00-00.backup");
@@ -75,10 +71,7 @@ describe("copyToNewPath: directories", () => {
     const target = join(root, "target-dir");
     mkdirSync(source, { recursive: true });
     writeFileSync(join(source, "child.txt"), "child content");
-    // An explicit chmod, not a create-time mode: chmodSync sets these bits exactly, unaffected by
-    // the process umask, so the assertion below is deterministic across machines and CI. The sticky
-    // bit (0o1000) is included deliberately: masking the applied mode with 0o777 instead of 0o7777
-    // would silently drop it and still read back as a match.
+    // chmod ignores the umask, unlike a create-time mode. The sticky bit catches a 0o777 mask.
     chmodSync(source, 0o1750);
 
     expect(copyToNewPath(source, target)).toBe(true);
@@ -91,8 +84,6 @@ describe("copyToNewPath: directories", () => {
     const dirPath = join(root, "reserved-dir");
 
     expect(reserveDirectory(dirPath)).toBe(true);
-    // The conservative end of the window applyMode later closes: children would otherwise be
-    // readable at the umask default, for the length of the copy and indefinitely if it fails.
     expect(lstatSync(dirPath).mode & 0o7777).toBe(0o700);
   });
 
@@ -117,9 +108,7 @@ describe("copyToNewPath: symlinks", () => {
     const source = join(root, "source-link");
     const target = join(root, "target-link");
     writeFileSync(join(root, "real.txt"), "content");
-    // Deliberately a *relative* target: an absolute one reads back the same whether the backup
-    // reproduced the link text or resolved it, so a copy that dereferenced the source would still
-    // look right. Against "real.txt" the two differ, and the readlink assertion below catches it.
+    // Relative on purpose: an absolute target reads the same whether the link text was copied or resolved.
     symlinkSync("real.txt", source);
 
     expect(copyToNewPath(source, target)).toBe(true);
@@ -132,8 +121,6 @@ describe("copyToNewPath: symlinks", () => {
     const root = createTempRoot();
     const source = join(root, "source-link");
     const target = join(root, "target-link");
-    // Nothing is ever written at "nowhere.txt". Anything that resolves the source instead of
-    // reading its link text fails outright here rather than quietly copying the wrong thing.
     symlinkSync("nowhere.txt", source);
 
     expect(copyToNewPath(source, target)).toBe(true);
@@ -143,10 +130,6 @@ describe("copyToNewPath: symlinks", () => {
   });
 
   it("refuses an existing symlink at the target and leaves it pointing where it did", () => {
-    // `cpSync`'s `errorOnExist` refuses an existing file or directory at the target but silently
-    // replaces an existing symlink there - confirmed against this Bun runtime - and every backup
-    // name this function claims can itself already be a symlink from an earlier run. That is the
-    // collision `copySymlinkToNewPath`'s `readlink` + `symlink` primitive closes.
     const root = createTempRoot();
     const real = join(root, "real.txt");
     const other = join(root, "other.txt");
@@ -162,9 +145,6 @@ describe("copyToNewPath: symlinks", () => {
   });
 
   it("refuses an existing *dangling* symlink at the target and leaves it pointing where it did", () => {
-    // The same collision one step nastier: the occupying link resolves to nothing, so any check
-    // phrased as "does something exist at the target" reads the path as free. Only a primitive
-    // that refuses on the link itself - `symlinkSync`'s EEXIST - holds here.
     const root = createTempRoot();
     const real = join(root, "real.txt");
     const source = join(root, "source-link");
@@ -260,10 +240,8 @@ describe("copyPlatformContents: destination symlink refusal", () => {
 
     copyPlatformContents(sourceDir, targetDir);
 
-    // The link is gone, replaced by a real directory holding the generated content...
     expect(lstatSync(join(targetDir, "docs")).isSymbolicLink()).toBe(false);
     expect(readFileSync(join(targetDir, "docs", "page.md"), "utf-8")).toBe("generated page");
-    // ...and whatever the link pointed at was never written through.
     expect(existsSync(join(escapeDir, "page.md"))).toBe(false);
     expect(readFileSync(join(escapeDir, "sentinel.txt"), "utf-8")).toBe("must not be touched");
   });
@@ -279,7 +257,6 @@ describe("copyPlatformContents: sweep ordering", () => {
     mkdirSync(sourceDir, { recursive: true });
     writeFileSync(join(sourceDir, "foo"), "new file content");
 
-    // Without the pre-copy sweep the replace below meets a non-empty directory and aborts.
     expect(() =>
       copyPlatformContents(sourceDir, targetDir, {
         pruneExtraNames: true,
@@ -379,8 +356,7 @@ describe("copyPlatformContents: prune sweep", () => {
 
     copyPlatformContents(sourceDir, targetDir, {
       pruneExtraNames: true,
-      // "a/x.txt" is recorded before the deeper "a/b/c/y.txt": without deepest-first cleanup of
-      // the emptied parents, "a" is visited while "a/b" still exists and its removal is skipped.
+      // "a/x.txt" comes first on purpose: the case fails unless emptied parents are removed deepest-first.
       previouslyManagedRootEntries: ["a/x.txt", "a/b/c/y.txt"],
       currentManagedRootEntries: [],
     });
@@ -436,9 +412,6 @@ describe("copyLeaf: exclusive create (via __test seam)", () => {
     const source = join(root, "source.txt");
     const target = join(root, "target.txt");
     writeFileSync(source, "generated content");
-    // The caller (copyIntoTarget) removes whatever was at the target moments before calling this;
-    // a real race cannot be scripted deterministically, so this stands in for "something arrived in
-    // the gap" by simply having something already there when copyLeaf runs.
     writeFileSync(target, "arrived after the caller's removal");
 
     expect(() => copyLeaf(source, target)).toThrow(InstallError);

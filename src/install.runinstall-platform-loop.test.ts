@@ -14,7 +14,6 @@ afterEach(() => {
   cleanupInstallTempRoots();
 });
 
-// runInstall: platform-loop summarization and interrupt handling, plus skill/extension spawn failures.
 describe("runInstall", () => {
   function createPlatformReportFixture() {
     const root = createTempRoot();
@@ -144,11 +143,7 @@ describe("runInstall", () => {
     expect(existsSync(join(fixture.destBase, ".codex", ".ulis-manifest.json"))).toBe(false);
   });
 
-  // A signal handler runs as a macrotask, and every installer body is synchronous (`cpSync`,
-  // `writeFileSync`). Without a turn of the event loop per platform the loop drains through the
-  // microtask queue and the abort is only seen once every platform has already been written -
-  // which is the whole write phase, not "between platforms". `setImmediate` stands in for the
-  // handler so the test does not depend on real signal delivery.
+  // `setImmediate` stands in for a signal handler, which also runs as a macrotask.
   it("observes an interrupt queued during the write phase before the next platform", async () => {
     const fixture = createPlatformReportFixture();
     const logs: string[] = [];

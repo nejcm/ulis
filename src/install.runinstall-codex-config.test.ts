@@ -1,6 +1,3 @@
-// runInstall: Codex config.toml overlay merging - generated-value overlay, comment/formatting/order
-// preservation outside generated paths, implicit-parent/inline-table/array-of-tables merging, and
-// conflicting table-representation replacement.
 import { afterEach, describe, expect, it } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

@@ -22,12 +22,6 @@ export interface BunLookupOptions {
   readonly probe?: (command: string) => boolean;
 }
 
-/**
- * Finds a usable `bun` executable.
- *
- * Checks `BUN_INSTALL`, the default `~/.bun` install location, and finally the
- * bare `bun` command on `PATH`.
- */
 export function findBunExecutable(options: BunLookupOptions = {}): string | undefined {
   const env = options.env ?? process.env;
   const home = options.home ?? homedir();
@@ -58,12 +52,6 @@ function canRunBun(command: string): boolean {
   }
 }
 
-/**
- * Resolves the TUI entrypoint that Bun should execute.
- *
- * Prefers the built `tui.js` emitted next to `cli.js`, and falls back to the
- * TypeScript source when running from the repository.
- */
 export function resolveTuiEntrypoint(
   moduleDir: string = dirname(fileURLToPath(import.meta.url)),
   fileExists: (path: string) => boolean = existsSync,
@@ -84,10 +72,6 @@ export interface LaunchTuiOptions extends BunLookupOptions {
   readonly onError?: (message: string) => void;
 }
 
-/**
- * Launches the TUI under Bun, forwarding stdio and termination signals, and
- * resolves with the child's exit code.
- */
 export async function launchTuiWithBun(options: LaunchTuiOptions = {}): Promise<number> {
   const fileExists = options.fileExists ?? existsSync;
   const onError = options.onError ?? ((message: string) => console.error(message));

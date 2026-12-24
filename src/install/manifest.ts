@@ -12,18 +12,10 @@ import { ensureDir, filesystemIdentity, removePath, unlinkManagedEntry } from ".
 import { MANAGED_PLATFORM_LAYOUTS, type ManagedPlatformLayout } from "./layouts.js";
 
 export const ULIS_MANIFEST_FILENAME = ".ulis-manifest.json";
-/**
- * 3 records root entries as the individual files an install writes. Version 2 recorded root
- * *names*, which made the sweep remove a whole subtree - including files the user had put inside
- * a directory a previous install created. A version 2 manifest is still read; the sweep degrades
- * to removing a recorded directory only when it is already empty, and the run rewrites it as 3.
- */
 const MANIFEST_VERSION = 3;
 
-/** Names an install writes itself and never copies, so they are not the destination's to own. */
 const RESERVED_ROOT_NAMES: ReadonlySet<string> = new Set([ULIS_MANIFEST_FILENAME, ULIS_PROVENANCE_FILENAME]);
 
-/** Recorded above at their own granularity, so the root listing must not claim them again. */
 const SEPARATELY_MANAGED_ROOT_NAMES: ReadonlySet<string> = new Set(["agents", "skills"]);
 
 export interface OwnershipManifest {
@@ -86,11 +78,7 @@ export function reconcileOwnership(
   logger?.info(`[ownership] ${platform}: ${summary}`);
 }
 
-/**
- * Record what a failed install did write, without pruning: the previous entries plus the current
- * entries the copy actually reached. Never the whole current set - a path the copy never got to may
- * still hold the user's own file, and recording it would let a later prune delete it.
- */
+// Only entries the copy reached: recording the rest would let a later prune delete the user's own files.
 export function recordPartialOwnership(
   platform: Platform,
   ownership: PlatformOwnership,
@@ -264,7 +252,6 @@ export function devinGlobalRulesDir(platform: Platform, destBase: string, userHo
   return platform === "devin" && isSamePath(destBase, userHome) ? join(userHome, ".devin", "rules") : undefined;
 }
 
-/** Refuse a global Devin install whose `rules` entry or destination the two passes cannot split cleanly. */
 export function assertDevinGlobalRules(platformOutput: string, rulesDir: string, configDir: string): void {
   const entries = existsSync(platformOutput) ? readdirSync(platformOutput) : [];
   for (const name of entries.filter((entry) => entry.toLowerCase() === "rules")) {
@@ -277,7 +264,6 @@ export function assertDevinGlobalRules(platformOutput: string, rulesDir: string,
   assertDevinRulesDestination(rulesDir, configDir);
 }
 
-/** Refuse a linked, non-directory or config-overlapping `~/.devin/rules`, where copy or prune would reach other files. */
 export function assertDevinRulesDestination(rulesDir: string, configDir: string): void {
   let stats;
   try {
@@ -299,7 +285,6 @@ export function assertDevinRulesDestination(rulesDir: string, configDir: string)
   }
 }
 
-/** True when the two absolute paths are equal or one contains the other; a filesystem root contains everything. */
 export function pathsOverlap(left: string, right: string): boolean {
   const within = (child: string, parent: string) => {
     const path = relative(parent, child);
@@ -308,7 +293,6 @@ export function pathsOverlap(left: string, right: string): boolean {
   return within(left, right) || within(right, left);
 }
 
-/** Real path of the nearest existing ancestor, with the missing segments appended. */
 function physicalPath(path: string): string {
   const missing: string[] = [];
   let current = path;
@@ -335,14 +319,7 @@ function validateGlobalRulesEntries(values: readonly unknown[], sourcePath: stri
   return entries;
 }
 
-/**
- * The files this install writes into the platform's destination root, relative to that root.
- *
- * Read off the same roots the copy passes use, not off the generated platform directory's own
- * listing: ForgeCode's destination root is fed by two passes - its native `.forge/` root and the
- * outer tree minus that root - so listing the outer tree alone recorded `.forge` itself, a name
- * that never exists in the destination.
- */
+// Read from the roots the copy passes use: ForgeCode's outer tree would otherwise claim a `.forge` root entry.
 function listManagedRootFiles(
   platformOutput: string,
   layout: ManagedPlatformLayout,
@@ -368,11 +345,9 @@ function listRootFiles(dirPath: string, prefix: string, skipNames: ReadonlySet<s
 
   const files: string[] = [];
   for (const entry of entries) {
-    // Only the top level is skippable: the copy passes match these names at the root too, and a
-    // nested file that happens to share one is still ours.
+    // Top level only, like the copy passes: a nested file with the same name is still ours.
     if (!prefix && (isSkipped(skipNames, entry.name) || isSkipped(RESERVED_ROOT_NAMES, entry.name))) continue;
     const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
-    // A symlink is recorded as the entry it is; the sweep removes the link, never its target.
     if (entry.isDirectory()) files.push(...listRootFiles(join(dirPath, entry.name), relativePath, skipNames));
     else files.push(relativePath);
   }
@@ -384,12 +359,7 @@ function isSkipped(names: ReadonlySet<string>, candidate: string): boolean {
   return [...names].some((name) => name.toLowerCase() === normalized);
 }
 
-/**
- * A root entry is a path relative to the platform's destination root: one file for version 3, a
- * bare name for a version 2 manifest. `..`, absolute paths and backslashes are refused so a
- * hand-edited manifest cannot aim the sweep outside that root; containment past the first segment
- * rests on the sweep refusing to walk through a symlink.
- */
+// A hand-edited manifest must not aim the sweep outside the destination root.
 function validateRootEntries(values: readonly unknown[], sourcePath: string): string[] {
   const entries: string[] = [];
   for (const value of values) {
@@ -487,9 +457,7 @@ function writeManifestAtomic(targetDir: string, manifest: OwnershipManifest): vo
   const manifestPath = join(targetDir, ULIS_MANIFEST_FILENAME);
   const temporaryPath = join(targetDir, `${ULIS_MANIFEST_FILENAME}.${process.pid}.${Date.now().toString(36)}.tmp`);
   try {
-    // `wx`: exclusive create, so a symlink planted at the temporary path is refused rather than
-    // written through. The name carries a pid and a timestamp, which makes it hard to guess but not
-    // impossible to observe.
+    // `wx` refuses a symlink planted at the temporary path.
     writeFileSync(temporaryPath, `${JSON.stringify({ ...manifest, mcpConfig: undefined }, null, 2)}\n`, {
       encoding: "utf8",
       flag: "wx",

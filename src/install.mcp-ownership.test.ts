@@ -43,7 +43,6 @@ for (const platform of PLATFORMS) {
         (entry) => entry.mcpKey,
       );
       if (platform === "hermes" && !global) {
-        // Hermes has no project-level config.yaml: nothing is written or claimed.
         expect(entry).toBeUndefined();
         expect(existsSync(join(destBase, ".hermes", "config.yaml"))).toBe(false);
         expect(JSON.parse(read(manifestPath)).mcpServers).toEqual([]);

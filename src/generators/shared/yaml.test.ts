@@ -143,9 +143,7 @@ describe("toYamlComment", () => {
   });
 });
 
-// A YAML 1.1 reader (PyYAML, Ruby Psych) breaks lines on LS and PS as well as LF. The readers in
-// this repo are 1.2 and do not, so re-parsing has to model the stricter one: mapping LS/PS onto
-// newlines turns any surviving literal separator into the live line it would have been.
+// Models a YAML 1.1 reader, which also breaks lines on LS and PS; the readers here do not.
 function asYaml11(document: string): string {
   return document.replaceAll("\u2028", "\n").replaceAll("\u2029", "\n");
 }

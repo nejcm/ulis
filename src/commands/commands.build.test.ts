@@ -1,5 +1,3 @@
-// initCmd and buildCmd: project/global scaffolding, generated-output targeting, --source override,
-// and remote-source / unsupported-protocol rejection before any work happens.
 import { afterEach, describe, expect, it } from "bun:test";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -101,12 +99,10 @@ describe("commands", () => {
         "Use `ulis install --source <url>` instead.",
     );
 
-    // Rejected before any work: no clone, no generated output.
     expect(existsSync(join(projectRoot, ".ulis", "generated"))).toBe(false);
   });
 
   it("buildCmd rejects an unsupported protocol instead of pointing at install", async () => {
-    // `ulis install` would refuse `git://` too, so sending the user there would waste a round trip.
     await expect(buildCmd({ source: "git://github.com/o/r", target: "claude" })).rejects.toThrow(/HTTPS or SSH/u);
   });
 });

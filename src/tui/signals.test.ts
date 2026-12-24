@@ -361,8 +361,6 @@ describe("TUI termination signals", () => {
     const running = runtime.controller.handleEffect({ type: "start", action: "install" });
     await started;
 
-    // The guard sits on `TuiApp.update`, not on the controller: key, input and commit paths reach
-    // it without passing through `render`.
     const internals = runtime.controller as unknown as {
       app: { update: () => void; noticeText: { content: unknown } };
     };

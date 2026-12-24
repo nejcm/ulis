@@ -23,20 +23,11 @@ function resolvePackageVersion(): string {
         continue;
       }
     }
-  } catch {
-    // ignore
-  }
+  } catch {}
   return "0.0.0";
 }
 
-/**
- * Normalize `--target` at the CLI boundary.
- *
- * cac declares the option as `<platforms>` but hands us whatever mri produced: `--target ""` arrives
- * as the number 0, and `--target ","` as a string carrying no platform name. Both used to reach code
- * that assumes platform strings - the first threw `value.split is not a function`, the second
- * silently built nothing and exited 0.
- */
+// cac passes `--target ""` as the number 0, and `--target ","` as a string without any platform name.
 function parseTarget(value: unknown): string[] | undefined {
   if (value === undefined || value === null) return undefined;
   const raw = Array.isArray(value) ? (value as unknown[]) : [value];
@@ -165,13 +156,11 @@ async function main(): Promise<void> {
 
   const { options } = cli.parse(process.argv, { run: false });
 
-  // cac services --help/--version during parse and then clears matchedCommand, so without this
-  // guard both would fall through into the unmatched-command path below and print help again.
+  // cac clears matchedCommand after serving --help or --version; without this, help prints twice.
   if (options.help === true || options.version === true) return;
 
   if (!cli.matchedCommand) {
     const [command] = cli.args;
-    // No argv at all is a request for help; argv that matches nothing is a user error.
     if (command === undefined) {
       cli.outputHelp();
       return;

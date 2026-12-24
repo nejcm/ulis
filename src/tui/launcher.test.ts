@@ -6,7 +6,6 @@ import { BUN_REQUIRED_MESSAGE, findBunExecutable, launchTuiWithBun, resolveTuiEn
 
 const never = () => false;
 
-/** Minimal `ChildProcess` stand-in that only needs to emit `exit`/`error`. */
 class FakeChild extends EventEmitter {
   killed = false;
   readonly signals: string[] = [];
@@ -228,8 +227,6 @@ describe("Node CLI isolation", () => {
       .filter((file) => /from\s+"@opentui\/core/u.test(readFileSync(file, "utf-8")))
       .map((file) => file.slice(root.length + 1).replaceAll("\\", "/"));
 
-    // Only the Bun-only TUI entrypoint and its renderer modules may touch
-    // OpenTUI. Nothing in the Node command graph may.
     const allowed = (file: string) => file === "tui.ts" || file.startsWith("tui/");
     for (const file of opentuiImporters) {
       expect(allowed(file)).toBe(true);
@@ -241,7 +238,6 @@ describe("Node CLI isolation", () => {
     const { readFileSync } = await import("node:fs");
     const source = readFileSync(join(import.meta.dir, "..", "commands", "tui.ts"), "utf-8");
 
-    // A computed specifier keeps the bundler from inlining the TUI into dist/cli.js.
     expect(source).toContain("await import(pathToFileURL(entrypoint).href)");
     expect(source).not.toMatch(/^import .*from "\.\.\/tui\.js"/mu);
   });
@@ -250,9 +246,7 @@ describe("Node CLI isolation", () => {
     const { existsSync, readFileSync } = await import("node:fs");
     const bundle = join(import.meta.dir, "..", "..", "dist", "cli.js");
     if (!existsSync(bundle)) {
-      // CI builds before it tests, so a missing bundle there means the invariant
-      // went unchecked — fail instead of passing silently. Locally the bundle is
-      // optional, but say loudly that the assertion did not run.
+      // CI builds before it tests, so a missing bundle there means this check never ran.
       if (process.env.CI) {
         throw new Error(
           "dist/cli.js is missing. CI must run `bun run build` before `bun run test` so this bundle invariant is actually asserted.",

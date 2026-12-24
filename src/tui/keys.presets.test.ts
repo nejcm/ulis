@@ -1,6 +1,3 @@
-// handleTuiKey: preset selection, resolution and ordering, the presets-only flow (no source
-// required), the preset source-location picker (project/global/auto/custom; bundled always listed last), and the
-// custom preset directory loader.
 import { afterEach, describe, expect, it } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -48,8 +45,6 @@ describe("tui keys", () => {
   });
 
   it("changes the review fingerprint when the preset order changes", () => {
-    // Merge order decides which preset's extension args win, so a reordered selection must
-    // invalidate a review that was generated for the old order.
     const state: TuiState = createInitialState([
       { name: "a", displayName: "A", description: "", source: "user", dir: "/presets/a" },
       { name: "b", displayName: "B", description: "", source: "user", dir: "/presets/b" },

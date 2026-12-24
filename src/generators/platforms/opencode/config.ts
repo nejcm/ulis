@@ -11,7 +11,6 @@ function buildAgentBlock(enabledAgents: readonly ParsedAgent[]): Record<string, 
   for (const agent of enabledAgents) {
     const ocPlatform = agent.frontmatter.platforms?.opencode;
 
-    // Destructure fields with special merge/derive logic; everything else passes through.
     const {
       enabled: _enabled,
       model: _model,

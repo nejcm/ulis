@@ -75,11 +75,10 @@ describe("resolvePresets", () => {
 });
 
 describe("resolvePresets with remote refs", () => {
-  /** Stub the clone so no network or `git` is involved. */
   function mockClone(options: { status?: number; build?: (dir: string) => void } = {}): void {
     __test.setRuntimeDependencies({
       runCommand(_lookup, args) {
-        // `git` is on PATH, `gh` is not - so a failed clone takes no retry path.
+        // `git` is on PATH, `gh` is not, so a failed clone is not retried.
         return { status: args[0] === "gh" ? 1 : 0 } as never;
       },
       async runAsyncCommand(command, args) {
@@ -158,7 +157,6 @@ describe("resolvePresets with remote refs", () => {
     await expect(
       resolvePresets(["https://github.com/o/first", "https://github.com/o/second"], { nonInteractive: true }),
     ).rejects.toThrow(/Failed to clone/u);
-    // The first clone succeeded; its temp dir must not survive the failure of the second.
     expect(tempRemoteDirs()).toEqual(before);
   });
 
@@ -193,9 +191,7 @@ describe("parsePresetNames", () => {
 
   it.each([
     ["comma in userinfo", "https://user:TOP,SECRET@github.com/o/r"],
-    // Whitespace defeats a redactor that stops at it, so the entry must never be echoed.
     ["whitespace in userinfo", "https://user:TOP, SECRET@github.com/o/r"],
-    // The extra slash empties the authority, pushing the credential into what looks like a path.
     ["empty authority", "https:///user:TOP,SECRET@github.com/o/r"],
   ])("rejects %s without leaking the credential", (_label, url) => {
     for (const input of [url, `local,${url}`, ["local", url]] as (string | string[])[]) {
@@ -211,7 +207,6 @@ describe("parsePresetNames", () => {
       expect(message).toContain("must have a plain host");
       expect(message).not.toContain("TOP");
       expect(message).not.toContain("SECRET");
-      // Nothing from the entry is echoed at all - not even the host.
       expect(message).not.toContain("github.com");
     }
   });
@@ -232,7 +227,6 @@ describe("parsePresetNames", () => {
       },
     });
 
-    // The real call path: parse, then resolve. Parsing must reject before anything is cloned.
     for (const url of ["https://user:TOP, SECRET@github.com/o/r", "https:///user:TOP,SECRET@github.com/o/r"]) {
       const names = (() => {
         try {
@@ -252,7 +246,6 @@ describe("parsePresetNames", () => {
   });
 
   it("allows a comma outside the URL authority", () => {
-    // Only the authority can hold credentials; a path comma is just a list separator.
     expect(parsePresetNames("https://github.com/o/r,local")).toEqual(["https://github.com/o/r", "local"]);
   });
 });

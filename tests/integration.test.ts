@@ -1,11 +1,3 @@
-/**
- * Integration snapshot tests.
- * Drives the new pure `generate(platform, project)` façade against the
- * minimal fixture set and asserts key content in the returned artifacts.
- *
- * No filesystem writes — tests read from the pure `GenerationResult` map,
- * which keeps them fast and deterministic.
- */
 import { afterEach, describe, expect, it } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -70,10 +62,6 @@ function write(path: string, content: string): void {
   writeFileSync(path, content, "utf8");
 }
 
-/**
- * Writes one identical fixture tree, creating entries in the given order so that the on-disk dirent
- * order differs between calls with different orders. Byte content is identical either way.
- */
 function materializeOrderingFixture(names: readonly string[]): ProjectBundle {
   const sourceDir = createTempSource();
   write(join(sourceDir, "config.yaml"), "version: 1\nname: ordering\n");
@@ -134,8 +122,6 @@ function assertMarkdownFrontmatter(content: string, expectedKeys: readonly strin
   expect(Object.keys(parsed.data).sort()).toEqual([...expectedKeys].sort());
   expect(parsed.content.trim().length).toBeGreaterThan(0);
 }
-
-// ─── Claude ──────────────────────────────────────────────────────────────────
 
 describe("Claude generator", () => {
   const m = run("claude");
@@ -240,8 +226,6 @@ describe("Claude generator", () => {
   });
 });
 
-// ─── OpenCode ────────────────────────────────────────────────────────────────
-
 describe("OpenCode generator", () => {
   const m = run("opencode");
 
@@ -322,8 +306,6 @@ Run the review workflow.
     expect(command).not.toContain("enabled");
   });
 });
-
-// ─── Codex ───────────────────────────────────────────────────────────────────
 
 describe("Codex generator", () => {
   const m = run("codex");
@@ -435,8 +417,6 @@ Do UI work.
   });
 });
 
-// ─── Cursor ──────────────────────────────────────────────────────────────────
-
 describe("Cursor generator", () => {
   const m = run("cursor");
 
@@ -492,8 +472,6 @@ describe("Cursor generator", () => {
     });
   });
 });
-
-// ─── ForgeCode ───────────────────────────────────────────────────────────────
 
 describe("ForgeCode generator", () => {
   const m = run("forgecode");
@@ -590,8 +568,6 @@ describe("Antigravity generator", () => {
     expect(mcp.mcpServers["test-remote"].url).toBeUndefined();
   });
 });
-
-// ─── Generator boundary ──────────────────────────────────────────────────────
 
 describe("Generator boundary", () => {
   it("emits rule artifacts through Cursor rules and Codex/OpenCode AGENTS indexes", () => {
@@ -692,11 +668,7 @@ Review security-sensitive changes.
   });
 
   it("is order-independent: two source copies written in opposite order produce byte-identical artifacts", () => {
-    // Traversal order — not just function purity — is what the "byte-identical output" invariant is
-    // exposed to: `readdirSync` under Bun returns raw dirent order (creation order on tmpfs,
-    // name-hash order on ext4/btrfs), and parse order becomes rule-index and agent-map key order.
-    // So build two copies of the same fixture whose entries were created in opposite order, and do
-    // NOT sort the entry lists here — sorting would normalize away the thing under test.
+    // Do not sort: the two fixtures differ only in creation order, which is what this checks.
     const names = ["alpha", "bravo", "delta", "mike", "zeta"];
     const forward = materializeOrderingFixture(names);
     const reversed = materializeOrderingFixture([...names].reverse());
@@ -730,8 +702,6 @@ Review security-sensitive changes.
     }
   });
 });
-
-// ─── Validation pipeline ─────────────────────────────────────────────────────
 
 describe("Validation pipeline (real fixtures)", () => {
   it("happy-path fixtures produce zero diagnostics", () => {

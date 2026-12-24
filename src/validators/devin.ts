@@ -11,7 +11,6 @@ const DROPPED_SKILL_FIELDS = [
   ["allowed-tools", "Devin expects allowed-tools as a list"],
 ] as const;
 
-/** Canonical skill fields the Devin writer drops unless `platforms.devin` sets the native value. */
 export function validateDevinSkills(skills: readonly ParsedSkill[]): Diagnostic[] {
   return enabledSkillsFor(skills, "devin").flatMap((skill) =>
     DROPPED_SKILL_FIELDS.filter(
@@ -26,7 +25,6 @@ export function validateDevinSkills(skills: readonly ParsedSkill[]): Diagnostic[
   );
 }
 
-/** Devin requires `command` on a local server and `url` on a remote one; the generator omits either when missing. */
 export function validateDevinMcpEndpoints(mcp: McpConfig): Diagnostic[] {
   return [...mcpServersFor(mcp, "devin")].flatMap(([name, server]) => {
     const field = server.type === "remote" ? "url" : "command";
@@ -47,7 +45,6 @@ export function validateDevinMcpEndpoints(mcp: McpConfig): Diagnostic[] {
 
 const BUILTIN_SUBAGENTS = ["subagent_explore", "subagent_general"];
 
-/** Devin grants a subagent every tool when `allowed-tools` is omitted; the canonical model and mcpServers are dropped. */
 export function validateDevinAgents(agents: readonly ParsedAgent[]): Diagnostic[] {
   return enabledAgentsFor(agents, "devin").flatMap((agent) => {
     const fm = agent.frontmatter;

@@ -24,39 +24,31 @@ const CursorModelSchema = knownStringSchema(CURSOR_MODELS);
 
 export const AgentFrontmatterSchema = z
   .object({
-    // IDENTITY
     name: z
       .string()
       .min(1)
       .max(64)
       .regex(/^(?!-)(?!.*--)(?!.*-$)[a-z0-9-]+$/u)
-      .optional(), // can be derived from filename
+      .optional(),
     description: z.string(),
 
-    // MODEL CONFIG
     model: ModelSchema.optional(),
     temperature: z.number().min(0).max(1).optional(),
     effort: z.enum(EFFORT_LEVELS).optional(),
 
-    // TOOL ACCESS (abstracted groups)
     tools: ToolPermissionsSchema,
 
-    // EXECUTION CONTROLS
     maxTurns: z.number().int().positive().optional(),
     background: z.boolean().optional(),
     isolation: z.enum(AGENT_ISOLATION_MODES).optional(),
 
-    // MEMORY & CONTEXT
     memory: z.enum(MEMORY_SCOPES).optional(),
     skills: z.array(z.string()).optional(),
 
-    // HOOKS
     hooks: HooksSchema.optional(),
 
-    // MCP (agent-scoped) - names from mcp.json
     mcpServers: z.array(z.string()).optional(),
 
-    // CONTEXT WINDOW HINTS (emitted as comments; consumed by external harnesses)
     contextHints: z
       .object({
         maxInputTokens: z.number().positive().optional(),
@@ -65,7 +57,6 @@ export const AgentFrontmatterSchema = z
       })
       .optional(),
 
-    // TOOL SELECTION POLICY (prefer/avoid emitted as comments; requireConfirmation maps to native where supported)
     toolPolicy: z
       .object({
         prefer: z.array(z.string()).optional(),
@@ -74,7 +65,6 @@ export const AgentFrontmatterSchema = z
       })
       .optional(),
 
-    // SECURITY POLICY (maps to native permission controls where supported; otherwise comments)
     security: z
       .object({
         permissionLevel: z.enum(PERMISSION_LEVELS).default("readwrite"),
@@ -85,11 +75,9 @@ export const AgentFrontmatterSchema = z
       })
       .optional(),
 
-    // UI
     color: z.enum(AGENT_COLORS).optional(),
     tags: z.array(z.string()).default([]),
 
-    // PLATFORM TARGETS & OVERRIDES
     platforms: z
       .object({
         claude: z

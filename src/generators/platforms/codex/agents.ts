@@ -8,7 +8,6 @@ import { EFFORT_MAP, emitTomlExtra, toTomlMultilineString, toTomlString } from "
 export function buildCodexAgentArtifact(agent: ParsedAgent): FileArtifact {
   const codexPlatform = agent.frontmatter.platforms?.codex;
 
-  // Destructure fields with special merge/derive logic; everything else passes through.
   const {
     enabled: _enabled,
     model: _model,

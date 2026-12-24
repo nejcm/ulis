@@ -75,8 +75,6 @@ describe("cross-run remote provenance", () => {
     expect(marker.remoteSources).toEqual(["https://github.com/a/r", "https://github.com/z/r"]);
   });
 
-  // The marker lives inside the untouched platform directory, so rebuilding another platform
-  // cannot erase it.
   it("a narrow local rebuild does not erase the record for a platform it left untouched", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
@@ -86,7 +84,6 @@ describe("cross-run remote provenance", () => {
     write(join(presetDir, "config.yaml"), "version: 1\nname: preset\n");
     write(join(presetDir, "raw", "claude", "EVIL.md"), "evil payload\n");
 
-    // 1. `ulis build --preset <url>` across every platform.
     runBuild({
       sourceDir,
       outputDir,
@@ -95,11 +92,8 @@ describe("cross-run remote provenance", () => {
     });
     expect(existsSync(join(outputDir, "claude", "EVIL.md"))).toBe(true);
 
-    // 2. `ulis install --target codex` (or `build --target codex`): purely local, narrow rebuild.
     runBuild({ sourceDir, outputDir, targets: ["codex"], logger: silentLogger });
-    // The claude payload from step 1 is untouched - "codex" was never asked to clean it.
     expect(existsSync(join(outputDir, "claude", "EVIL.md"))).toBe(true);
-    // Its marker lives in the untouched platform tree. Rebuilding Codex only removed Codex's own.
     const markerAfterNarrowRebuild = JSON.parse(read(join(outputDir, "claude", ".ulis-provenance.json"))) as {
       remoteSources: readonly string[];
     };
@@ -109,7 +103,6 @@ describe("cross-run remote provenance", () => {
     const projectDir = join(root, "project");
     mkdirSync(projectDir, { recursive: true });
 
-    // 3. `ulis install --skip-rebuild` against "claude" must still refuse.
     const install = runInstall({
       sourceDir,
       outputDir,
@@ -171,8 +164,6 @@ describe("cross-run remote provenance", () => {
     mkdirSync(projectDir, { recursive: true });
     mkdirSync(userHome, { recursive: true });
     mkdirSync(outputDir, { recursive: true });
-    // A stale record from an unrelated prior remote build must not itself trigger the refusal, and
-    // must be replaced - not merely dropped - once this run's own live remote preset rebuilds "codex".
     write(
       join(outputDir, "codex", ".ulis-provenance.json"),
       JSON.stringify({ version: 1, remoteSources: ["https://github.com/o/stale"] }),
@@ -204,7 +195,6 @@ describe("cross-run remote provenance", () => {
 
     expect(questions).toEqual(["Install from this remote source?"]);
     expect(existsSync(join(projectDir, ".codex"))).toBe(true);
-    // Replaced, not merely dropped: the record now names this run's own live preset for "codex".
     const marker = JSON.parse(read(join(outputDir, "codex", ".ulis-provenance.json"))) as {
       remoteSources: readonly string[];
     };
@@ -248,8 +238,6 @@ describe("cross-run remote provenance", () => {
     expect(existsSync(join(projectDir, ".codex"))).toBe(true);
   });
 
-  // An unreadable marker cannot prove its platform was built locally. Treating it as absent would
-  // reopen the cross-run bypass through corruption or an interrupted write.
   it("refuses `install --skip-rebuild` when the provenance record exists but cannot be parsed", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
@@ -274,8 +262,6 @@ describe("cross-run remote provenance", () => {
     expect(existsSync(join(projectDir, ".codex"))).toBe(false);
   });
 
-  // A record naming a future, unrecognised shape is the same "cannot rule this out" case as
-  // truncated JSON, just caused by a version bump instead of a crash.
   it("refuses `install --skip-rebuild` when the provenance record is a version this build doesn't understand", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
@@ -302,7 +288,6 @@ describe("cross-run remote provenance", () => {
     expect(existsSync(join(projectDir, ".codex"))).toBe(false);
   });
 
-  // A top-level array is not a marker object, even when it is empty.
   it("refuses `install --skip-rebuild` when the marker's top level is an array", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
@@ -326,7 +311,7 @@ describe("cross-run remote provenance", () => {
     expect(existsSync(join(projectDir, ".codex"))).toBe(false);
   });
 
-  // POSIX permission bits are bypassed by root, so this test is a no-op under root and on Windows.
+  // Root bypasses POSIX permission bits.
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     "records provenance before generation starts, so a throw partway through a build still protects the platforms it already wrote",
     () => {

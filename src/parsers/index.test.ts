@@ -12,8 +12,6 @@ function writeBaseProjectConfig(tmp: string): void {
   writeFileSync(join(tmp, "config.yaml"), "version: 1\nname: test\n");
 }
 
-// ─── Happy path ──────────────────────────────────────────────────────────────
-
 describe("parseProject (happy path)", () => {
   it("parses agents from fixtures dir", () => {
     const p = parseProject(fixturesDir);
@@ -64,8 +62,6 @@ Body.
   });
 });
 
-// ─── Missing directory handling ───────────────────────────────────────────────
-
 describe("parseProject (missing directories)", () => {
   it("agents dir missing → agents: [] without crashing", () => {
     const tmp = mkdtempSync(join(tmpdir(), "ulis-test-"));
@@ -92,8 +88,6 @@ describe("parseProject (missing directories)", () => {
     }
   });
 });
-
-// ─── Aggregate error collection ───────────────────────────────────────────────
 
 describe("parseProject (error collection)", () => {
   function makeAgentFixture(tmpDir: string, name: string, content: string): void {
@@ -190,8 +184,6 @@ Body.
     }
   });
 });
-
-// ─── Adversarial fixtures ────────────────────────────────────────────────────
 
 describe("parseProject (adversarial fixtures)", () => {
   it("preserves prompt-like agent body content without treating it as config", () => {
@@ -480,8 +472,6 @@ Body.
     }
   });
 });
-
-// ─── ParseError shape ─────────────────────────────────────────────────────────
 
 describe("ParseError", () => {
   it("carries kind and file", () => {

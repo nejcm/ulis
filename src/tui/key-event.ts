@@ -1,11 +1,5 @@
-/**
- * Translates OpenTUI's `KeyEvent` into the plain key strings `key-codes.ts` and the rest of the
- * key-dispatch state machine understand. The only OpenTUI-typed thing in this file - natural pair
- * with `key-codes.ts`, which takes it from here.
- */
 import type { KeyEvent } from "@opentui/core";
 
-/** Maps an OpenTUI key event onto the plain key strings `key-codes.ts` understands. */
 export function keyEventToKey(event: KeyEvent): string | undefined {
   const name = event.name;
 

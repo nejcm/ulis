@@ -23,7 +23,6 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("agent instruction files", () => {
-  // AGENTS.md is the single instruction file; other harnesses get symlinks, never copies.
   it("CLAUDE.md links to AGENTS.md", () => {
     expect(lstatSync(join(root, "CLAUDE.md")).isSymbolicLink()).toBe(true);
     expect(readlinkSync(join(root, "CLAUDE.md"))).toBe("AGENTS.md");
@@ -68,7 +67,6 @@ describe("CLI docs", () => {
 });
 
 describe("dependencies", () => {
-  // Adding a runtime dependency means editing this list; justify it in the commit.
   it("runtime dependency list is closed", () => {
     expect(Object.keys(pkg.dependencies).sort()).toEqual([
       "@decimalturn/toml-patch",
@@ -109,7 +107,6 @@ describe("bundle", () => {
 });
 
 describe("determinism", () => {
-  // Literal calls only; a clock read through a helper is not caught here.
   it("generator sources contain no literal Date.now, new Date, Math.random or randomUUID call", () => {
     const clock = /\bDate\.now\(|new Date\(|Math\.random\(|randomUUID\(/;
     const offenders = sourceFiles("src/generators").filter((file) => clock.test(withoutComments(read(file))));
@@ -118,7 +115,6 @@ describe("determinism", () => {
 });
 
 describe("install safety", () => {
-  // Deletes under src/install/ stay in fs.ts for review; removePath is recursive by design, for manifest-owned paths.
   it("only src/install/fs.ts deletes from the filesystem under src/install/", () => {
     const deletes = /\b(?:rm|rmdir|unlink)(?:Sync)?\b|fs\/promises/;
     const offenders = sourceFiles("src/install").filter(

@@ -1,9 +1,3 @@
-/**
- * The running/result screens: `runningView` (shown while a workflow executes) and `resultView`
- * (shown once it finishes), plus the shared `logRows` that both feed from `state.logs`. Neither
- * screen is reachable from `buildScreenView`'s other branches, so this stays its own module rather
- * than folding into `screens-review.ts` or the plan/select groups next to it.
- */
 import { formatFlow } from "../selectors.js";
 import type { TuiState } from "../state-model.js";
 import { pane, splitLogTag } from "./primitives.js";

@@ -1,8 +1,4 @@
-// Shared harness for TuiController tests: builds a real renderer + controller pair. Lives under
-// tui/ rather than test-utils/ because launcher.test.ts's Node-isolation check forbids anything
-// outside tui/ from importing @opentui/core. Every controller.*.test.ts file that imports this
-// must still call cleanupControllerRenderers from its own literal afterEach - see fs.ts's note on
-// why a module-scope hook here would only attach to one of the several importing files under Bun.
+// Stays under tui/: launcher.test.ts forbids OpenTUI imports anywhere else.
 import { join } from "node:path";
 
 import { createTestRenderer, type TestRendererSetup } from "@opentui/core/testing";
@@ -59,13 +55,7 @@ export async function createHarness(
   return { ...setup, controller, exitCodes, frame, press };
 }
 
-/**
- * Destroys every renderer created via createHarness since the last call. Each test renderer
- * registers process-level listeners, so long runs need this drained every test or they trip
- * Node's max-listener warning - and a leaked renderer's spinner interval has previously survived
- * into an unrelated later file and broken it ("TextBuffer is destroyed"). Call from a literal
- * afterEach in every file that imports createHarness.
- */
+// Call from a literal `afterEach`: the spinner of a leaked renderer has broken later test files.
 export function cleanupControllerRenderers(): void {
   for (const renderer of activeRenderers.splice(0)) renderer.destroy();
 }

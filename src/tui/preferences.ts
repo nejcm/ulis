@@ -36,11 +36,6 @@ type MutableFlowPreferences = {
   -readonly [Key in keyof TuiFlowPreferences]?: TuiFlowPreferences[Key];
 };
 
-/**
- * In-memory half of flow preferences: reading the current session's settings into a
- * {@link TuiFlowPreferences} snapshot and applying a stored one back onto {@link TuiState}. The
- * disk-persistence half - load/save/parse against `.ulis-tui.json` - is the rest of this file.
- */
 export function flowPreferencesFromState(state: TuiState): TuiFlowPreferences {
   const preferences: MutableFlowPreferences = {
     destinationMode: state.destinationMode,
@@ -55,7 +50,6 @@ export function flowPreferencesFromState(state: TuiState): TuiFlowPreferences {
     skipExternalSkills: state.skipExternalSkills,
   };
 
-  // Redacted on the way to disk: preferences outlive the session, a credential should not.
   if (state.flow === "custom" && state.customSource) {
     preferences.customSource = redactUserinfo(state.customSource);
   }

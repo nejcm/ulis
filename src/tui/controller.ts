@@ -18,47 +18,25 @@ import { createInitialState, formatActionTitle, type TuiEffect, type TuiState } 
 
 const SPINNER_INTERVAL_MS = 120;
 const MAX_RETAINED_LOGS = 80;
-// Twice actions.ts's 5s child SIGINT-to-SIGKILL grace. Remote clones have their own 60s timeout;
-// shutdown waits for those unbounded so it never strands a partial credential-bearing clone.
+// Twice the child's 5s SIGINT grace in actions.ts. Clones are awaited without a bound.
 const SHUTDOWN_GRACE_MS = 10_000;
 
 export interface TuiControllerOptions {
-  /** Overrides process exit so tests can observe the requested code. */
   readonly exit?: (code: number) => void;
-  /** Overrides stderr writes so tests can observe the final shutdown summary. */
   readonly writeStderr?: (message: string) => void;
-  /** Overrides the graceful shutdown bound for deterministic controller tests. */
   readonly shutdownGraceMs?: number;
-  /**
-   * Teardown hooks owned by the Bun TUI entrypoint. Only the cleanup stack and release are handed
-   * over: in delegating mode the guard's own abort signal never fires, so threading it into remote
-   * resolution here would look like cancellation and silently do nothing.
-   */
+  // No `signal`: in delegating mode the guard's own signal never fires.
   readonly interruptGuard?: Pick<InterruptGuard, "onCleanup" | "release">;
-  /** Overrides preset discovery; defaults to scanning the real preset roots. */
   readonly listPresets?: typeof listTuiPresets;
-  /** Overrides clipboard reads for the explicit Ctrl+V paste path. */
   readonly readClipboard?: () => string;
-  /** Overrides clipboard writes for copying the install command. */
   readonly writeClipboard?: (text: string) => boolean;
-  /** Overrides where `.ulis-tui.json` is read from and written to. */
   readonly preferencesPath?: string;
-  /** Overrides workflow execution for deterministic controller tests. */
   readonly runAction?: typeof runTuiAction;
-  /** Overrides source initialization for deterministic controller tests. */
   readonly initializeSource?: typeof initializeMissingSource;
-  /** Overrides the working directory shown in rendered plans. */
   readonly cwd?: string;
-  /** Overrides the home directory used in rendered plans and workflow execution. */
   readonly userHome?: string;
 }
 
-/**
- * Owns TUI state, workflow execution, and preference persistence.
- *
- * The renderer is injected so the same controller drives both the real terminal
- * and the `@opentui/core/testing` harness.
- */
 export class TuiController {
   readonly state: TuiState;
   private readonly renderer: CliRenderer;
@@ -73,15 +51,10 @@ export class TuiController {
   private shutdownStarted = false;
   private shutdownFinished = false;
   private shutdownCode = 0;
-  /** Clone backing the review screen. Reused by the install so what ran is what was shown. */
   private preparedRemote: PreparedReview | undefined;
   private prepareGeneration = 0;
   private prepareAbort: AbortController | undefined;
-  /**
-   * Every in-flight preparation, so shutdown waits for each clone to be cleaned up. Superseded
-   * preparations stay here until they settle: their `inFlightCleanups` entry is still empty while
-   * the clone is running, so exiting on the newest one alone would strand the older temp root.
-   */
+  // Every one, not only the newest: a superseded clone still needs its cleanup before exit.
   private readonly preparePromises = new Set<Promise<void>>();
   private readonly inFlightCleanups = new Set<() => void>();
   private spinnerTimer: ReturnType<typeof setInterval> | undefined;
@@ -122,7 +95,6 @@ export class TuiController {
     }
   }
 
-  /** Re-renders the current state. */
   render(): void {
     this.app.update();
   }
@@ -200,8 +172,7 @@ export class TuiController {
       return;
     }
 
-    // Only the start this review was made for may consume it. A prepared clone must never leak
-    // into a different action or a plan that has since been edited.
+    // Only for the action and plan it was made for: a stale clone must never be installed.
     const prepared =
       this.preparedRemote?.action === effect.action &&
       this.preparedRemote.fingerprint ===
@@ -318,19 +289,9 @@ export class TuiController {
     this.spinnerTimer = undefined;
   }
 
-  /**
-   * Adapts this controller to {@link RemoteReviewHost}, the contract `remote-review.ts` prepares
-   * and disposes reviews through. `preparedRemote`/`prepareGeneration`/`prepareAbort` are get/set
-   * pairs closing over this controller's own private fields, so a write through the host writes
-   * the fields `controller.test.ts` reflects into directly.
-   */
   private remoteReviewHost(): RemoteReviewHost {
     const self = this;
     return {
-      // Captured values, not accessors like the three below - safe only because `state` is
-      // `readonly` (its properties mutate in place, so the same object stays current) and
-      // `options` is `private readonly` with fields nothing reassigns. If either ever becomes
-      // reassignable, this host goes stale and must switch to a getter too.
       state: this.state,
       cwd: this.options.cwd,
       userHome: this.options.userHome,
@@ -365,7 +326,6 @@ export class TuiController {
     };
   }
 
-  /** Tears the UI down and exits. Exposed for tests through `options.exit`. */
   async shutdown(code: number): Promise<void> {
     this.clearSpinner();
     if (this.shutdownStarted) {
@@ -381,14 +341,12 @@ export class TuiController {
       this.preparePromises.size > 0 ||
       this.lastRunOutcome === "stopped" ||
       this.lastRunOutcome === "failed";
-    // `q` (code 0) with work still unfinished exits 1, and that first code stands: a signal
-    // arriving later reports the interrupted quit, not its own 128 + n.
+    // `q` with unfinished work exits 1, and that first code stands over a later signal's 128 + n.
     this.shutdownCode = code === 0 && incomplete ? 1 : code;
     this.runAbortController?.abort();
     this.prepareAbort?.abort();
 
-    // Aborting only starts clone teardown. The resolver owns the temp root until it returns, so a
-    // timeout or second Ctrl+C here could strand a partial clone containing credentials.
+    // No timeout here: an abandoned clone could leave credentials on disk.
     if (this.preparePromises.size > 0) await Promise.allSettled([...this.preparePromises]);
 
     if (run) {

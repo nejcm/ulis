@@ -1,11 +1,3 @@
-/**
- * Known model identifiers per platform.
- *
- * Model schemas keep these values as suggestions but also accept arbitrary
- * strings because provider model catalogs change frequently.
- */
-
-// Claude Code
 export const CLAUDE_MODELS = [
   "default",
   "best",
@@ -25,7 +17,6 @@ export const CLAUDE_MODELS = [
 ] as const;
 export type ClaudeModel = (typeof CLAUDE_MODELS)[number];
 
-// OpenCode (provider/model-id format)
 export const OPENCODE_MODELS = [
   "anthropic/opus",
   "anthropic/sonnet",
@@ -51,7 +42,6 @@ export const OPENCODE_MODELS = [
 ] as const;
 export type OpenCodeModel = (typeof OPENCODE_MODELS)[number];
 
-// Codex (OpenAI)
 export const CODEX_MODELS = [
   "gpt-5.5",
   "gpt-5.5-2026-04-23",
@@ -65,7 +55,6 @@ export const CODEX_MODELS = [
 ] as const;
 export type CodexModel = (typeof CODEX_MODELS)[number];
 
-// Cursor
 export const CURSOR_MODELS = [
   "auto",
   "composer-2",
@@ -96,6 +85,5 @@ export const CURSOR_MODELS = [
 ] as const;
 export type CursorModel = (typeof CURSOR_MODELS)[number];
 
-// All known model identifiers across all platforms.
 export const ALL_MODELS = [...CLAUDE_MODELS, ...OPENCODE_MODELS, ...CODEX_MODELS, ...CURSOR_MODELS] as const;
 export type AnyModel = (typeof ALL_MODELS)[number];

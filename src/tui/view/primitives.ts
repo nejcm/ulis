@@ -1,12 +1,3 @@
-/**
- * Layout primitives shared by every screen: row/pane builders (`pane`, `field`, `option`,
- * `notice`), simple formatters (`onOff`, `formatPlatforms`), column-width math for narrow
- * terminals (`displayWidth`, `middleElide`), and `splitLogTag` for the running/result log view.
- * Deliberately has no opinion on any one screen's content - `types.ts` is this module's only
- * dependency within `tui/view/`, and every `screens-*.ts` file depends on this one, never the
- * reverse. Consent-surface formatting (the command line the trust gate displays) lives with the
- * review screens instead, in `screens-review.ts`.
- */
 import { PLATFORM_LABELS, type Platform } from "../../platforms.js";
 import type { TuiState } from "../state-model.js";
 import type { Tone, ViewPane, ViewRow, ViewTag } from "./types.js";

@@ -70,10 +70,6 @@ describe("buildScreenView", () => {
   });
 
   it("renders a blank row directly after every plan item marked breakAfter, for every flow", () => {
-    // Ids that end a visual section of the plan screen. Identity-based (compiler-checked via
-    // PlanItemId), unlike the old positional BREAKS index arrays this replaces -- reordering or
-    // inserting rows can't silently desync this from the render. Shared across both flows: both
-    // item arrays currently break after the same three sections.
     const expectedBreakAfterIds = new Set<PlanItemId>(["destination", "backup", "install"]);
 
     for (const flow of ["project", "presetsOnly"] as const) {
@@ -85,9 +81,6 @@ describe("buildScreenView", () => {
       const actionsPane = view.panes.find((pane) => pane.title === "Actions");
       expect(actionsPane).toBeDefined();
 
-      // Walk items and rendered rows together: each item consumes one "option" row, plus a
-      // trailing "blank" row exactly when its id is expected to end a section. This asserts
-      // adjacency (blank directly follows its item), not fixed row numbers.
       const items = planItems(state);
       let rowIndex = 0;
       for (const item of items) {
@@ -182,8 +175,6 @@ describe("preset install review rows", () => {
       .panes.flatMap((pane) => pane.rows)
       .filter((row): row is Extract<typeof row, { kind: "option" }> => row.kind === "option");
 
-    // The key handler and the controller both aim the cursor with these constants; if the render
-    // ever moves a row, the constants must move with it rather than silently pointing at a toggle.
     expect(options.find((row) => row.index === PRESET_INSTALL_REVIEW_START_ROW)?.label).toBe("Start preset install");
     expect(options.find((row) => row.index === PRESET_INSTALL_REVIEW_BACK_ROW)?.label).toBe("Back to presets");
     expect(Math.max(...options.map((row) => row.index))).toBe(PRESET_INSTALL_REVIEW_BACK_ROW);
@@ -227,11 +218,6 @@ describe("remote command consent", () => {
 
     expect(text).toContain("REMOTE: 2 entries WILL apply");
     expect(text).toContain("@ github.com/o/r");
-    // Framed by when an entry executes, not by what kind of entry it is: the planner adds classes
-    // (config files a host agent runs later, an approval setting that widens what it may run
-    // without asking, not only commands) and the wording must stay true - "WILL RUN" would be false
-    // for an approval-setting entry, which never runs anything itself.
-    // The fixed action row carries count, provenance, and urgency while the command pane scrolls.
     expect(text).toContain("WILL apply");
     expect(text).toContain("run later inside your agent");
     expect(text).toContain("npx skills@latest add acme/skill");
@@ -255,8 +241,6 @@ describe("remote command consent", () => {
 
     const text = rowText(state);
 
-    // An empty plan is not "nothing happens", and the CLI refuses to skip its gate there
-    // (`confirmRemoteCommands`). This screen must say the same thing, in the same words.
     expect(text).toContain("REMOTE:");
     expect(text).toContain("WILL be installed");
     expect(text).toContain("@ github.com/o/r");

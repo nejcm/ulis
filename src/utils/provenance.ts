@@ -18,8 +18,6 @@ function markerPath(platformOutDir: string): string {
 
 function parseMarker(contents: string): ProvenanceMarker | undefined {
   const value = JSON.parse(contents) as unknown;
-  // JSON arrays cannot carry a version property, but reject them here to enforce the object contract
-  // before inspecting marker fields.
   if (value == null || typeof value !== "object" || Array.isArray(value)) return undefined;
 
   const marker = value as Partial<ProvenanceMarker>;
@@ -30,14 +28,7 @@ function parseMarker(contents: string): ProvenanceMarker | undefined {
   return marker as ProvenanceMarker;
 }
 
-/**
- * Write `contents` to `path` atomically: a same-directory temp file plus `rename`, which POSIX
- * guarantees is atomic, so no reader ever observes a half-written file. Without this, a build
- * killed mid-write (`kill -9`, disk full) could leave the provenance reader looking at truncated
- * JSON for entries the write never actually touched. This is not a durability guarantee across
- * hard power loss (there is no `fsync`): it only ensures a reader sees either the old complete file
- * or the new one, never a torn one. The temp file is removed on any failure.
- */
+// Temp file plus rename: a killed build must not leave truncated JSON.
 function writeAtomic(path: string, contents: string): void {
   ensureDir(dirname(path));
   const tmpPath = `${path}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;

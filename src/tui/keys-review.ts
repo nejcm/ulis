@@ -1,9 +1,3 @@
-/**
- * Install/preset-install review screen key handling: the two `handle*Key` screens plus
- * `leaveReview`, the generic "back out of a review" transition `./keys.js` calls from
- * `navigateBack`. Split out of `./keys.js` because it was the single largest chunk of that file.
- * This module does not depend back on `./keys.js` - the dependency runs one way.
- */
 import { isConfirmKey, isToggleKey, moveCursor } from "./key-codes.js";
 import { hasPresetSelection, planItems, remotePresetRef } from "./selectors.js";
 import {
@@ -30,9 +24,7 @@ export function handlePresetInstallReviewKey(state: TuiState, key: string): TuiE
     return { type: "none" };
   }
 
-  // Every toggle on this screen is part of {@link reviewFingerprint}, so flipping one would
-  // invalidate the very review it is displayed on. Re-preparing regenerates the command list from
-  // the clone already on disk, so the screen keeps showing what the install will actually run.
+  // Every toggle here changes the review fingerprint, so the command list must be regenerated.
   const reprepare: TuiEffect = remotePresetRef(state)
     ? { type: "prepareRemoteInstall", action: "presetInstall" }
     : { type: "none" };

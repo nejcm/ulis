@@ -1,7 +1,3 @@
-// installCmd and presetInstallCmd: generated-config install, Claude agent frontmatter names, remote
-// source cloning and cleanup, global skill scope, SIGINT handling during clone/write (including
-// double-Ctrl-C force-quit and post-clone cleanup-then-exit), preset installs, --yes fast failure,
-// and the declined-overwrite-prompt exit path run through a real child process.
 import { afterEach, describe, expect, it } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,15 +33,11 @@ afterEach(() => {
   }
 });
 
-/**
- * Stub `git clone` so remote-source tests need no network. Returns the clone temp roots, which must
- * all be gone by the end of the run.
- */
 function mockClone(build?: (dir: string) => void): string[] {
   const cloned: string[] = [];
   __test.setRuntimeDependencies({
     runCommand(_lookup, args) {
-      // `git` is on PATH, `gh` is not - so a failed clone takes no retry path.
+      // `git` is on PATH, `gh` is not, so a failed clone is not retried.
       return { status: args[0] === "gh" ? 1 : 0 } as never;
     },
     async runAsyncCommand(command, args, spawnOptions) {
@@ -55,7 +47,6 @@ function mockClone(build?: (dir: string) => void): string[] {
       mkdirSync(dir, { recursive: true });
       if (build) build(dir);
       else cpSync(fixturesDir, dir, { recursive: true });
-      // A real spawn dies when its signal aborts.
       if (spawnOptions?.signal?.aborted) return { status: 1, stdout: "", stderr: "aborted" };
       return { status: 0, stdout: "", stderr: "" };
     },
@@ -63,15 +54,10 @@ function mockClone(build?: (dir: string) => void): string[] {
   return cloned;
 }
 
-/** Fire the SIGINT handler installCmd registered, without raising a real signal. */
 function pressCtrlC(): void {
   (process.listeners("SIGINT").at(-1) as ((signal: string) => void) | undefined)?.("SIGINT");
 }
 
-/**
- * Record interrupt exits instead of stopping the process. `onExit` samples state at the moment the
- * real process would have died - the only way to prove cleanup happened *before* the exit.
- */
 function captureExit(options: { onExit?: () => void; halts?: boolean } = {}): {
   exits: number[];
   restore: () => void;
@@ -81,7 +67,6 @@ function captureExit(options: { onExit?: () => void; halts?: boolean } = {}): {
   installInterrupt.exitOnInterrupt = () => {
     exits.push(1);
     options.onExit?.();
-    // The real exit ends the process; `halts` stands in for that so the run cannot continue.
     if (options.halts) throw new Error("interrupted");
   };
   return { exits, restore: () => void (installInterrupt.exitOnInterrupt = original) };
@@ -154,9 +139,7 @@ describe("commands", () => {
     await installCmd({ yes: true, target: "claude", source: "https://github.com/o/r" });
 
     expect(existsSync(join(projectRoot, ".claude", "agents", "worker.md"))).toBe(true);
-    // The clone is a throwaway: nothing may survive the run.
     expect(cloned.map(existsSync)).toEqual([false]);
-    // The interrupt handler must not outlive the command.
     expect(process.listenerCount("SIGINT")).toBe(before);
   });
 
@@ -167,7 +150,6 @@ describe("commands", () => {
 
     await installCmd({ yes: true, target: "claude", source: "https://github.com/o/r", global: true, homeDir: home });
 
-    // A remote source resolves to mode "remote", not "global" - only the flag says where it lands.
     expect(existsSync(join(home, ".claude.json"))).toBe(true);
     expect(existsSync(join(home, ".mcp.json"))).toBe(false);
   });
@@ -213,7 +195,6 @@ describe("commands", () => {
     let duringClone = 0;
 
     let cloned: string[] = [];
-    // Sample at the instant the real process would have died: the temp dir must already be gone.
     const survivedAtExit: boolean[] = [];
     const exit = captureExit({ onExit: () => survivedAtExit.push(cloned.some(existsSync)) });
     cloned = mockClone((dir) => {
@@ -234,7 +215,6 @@ describe("commands", () => {
     expect(process.listenerCount("SIGINT")).toBe(before);
     expect(cloned.map(existsSync)).toEqual([false]);
     expect(existsSync(join(projectRoot, ".claude"))).toBe(false);
-    // The interrupt aborts the clone and the exit is deferred until after the temp dir is gone.
     expect(survivedAtExit).toEqual([false]);
     expect(exit.exits).toHaveLength(1);
   });
@@ -257,8 +237,7 @@ describe("commands", () => {
       writingClaude = message === "Installing Claude Code";
     };
     log.dim = () => {
-      // Platform copies are synchronous, so this directly reaches the handler state a real signal
-      // reaches only at the next await.
+      // Platform copies are synchronous, so a real signal would only be seen at the next await.
       if (!writingClaude) return;
       if (interrupted) {
         copiedAfterInterrupt += 1;
@@ -313,13 +292,12 @@ describe("commands", () => {
     process.chdir(projectRoot);
     const before = process.listenerCount("SIGINT");
     let cloned: string[] = [];
-    // Sampled at the instant the real process would have died.
     const handlersAtExit: number[] = [];
     const exit = captureExit({ onExit: () => handlersAtExit.push(process.listenerCount("SIGINT")) });
 
     cloned = mockClone((dir) => {
-      pressCtrlC(); // aborts the clone
-      pressCtrlC(); // arrives before the clone has unwound: force quit
+      pressCtrlC();
+      pressCtrlC();
       cpSync(fixturesDir, dir, { recursive: true });
     });
 
@@ -331,12 +309,9 @@ describe("commands", () => {
       exit.restore();
     }
 
-    // Exactly one exit: the second press takes it, and `release()` must not then repeat it.
     expect(exit.exits).toHaveLength(1);
-    // The handlers are deregistered before the exit, so a third signal reaches the default handler.
     expect(handlersAtExit).toEqual([before]);
     expect(process.listenerCount("SIGINT")).toBe(before);
-    // Nothing is installed, and the clone's own unwinding still removes its temp directory here.
     expect(existsSync(join(projectRoot, ".claude"))).toBe(false);
     expect(cloned.map(existsSync)).toEqual([false]);
   });
@@ -349,7 +324,6 @@ describe("commands", () => {
     const exit = captureExit({ halts: true });
     const restoreLog = captureLog([]);
 
-    // `Source: ...` is logged well after the clone, so it is a reliable post-clone hook.
     log.info = (message: string) => {
       if (message.startsWith("Source: ")) pressCtrlC();
     };
@@ -369,8 +343,6 @@ describe("commands", () => {
   it("installCmd removes the cloned temp directory when the install fails", async () => {
     const projectRoot = createTempRoot();
     process.chdir(projectRoot);
-    // Clone succeeds but the tree is not a ULIS source, so the failure lands after the clone -
-    // the case only installCmd's own `finally` can clean up.
     const cloned = mockClone((dir) => writeFileSync(join(dir, "config.yaml"), "version: [unclosed\n"));
 
     await expect(installCmd({ yes: true, target: "claude", source: "https://github.com/o/r" })).rejects.toThrow();
@@ -392,8 +364,6 @@ describe("commands", () => {
 
     expect(lines).toContain("Source: https://github.com/o/r");
     expect(lines.join("\n")).not.toContain("s3cret");
-    // The other log lines legitimately name temp paths (destBase, generated output), so only the
-    // Source line is asserted here.
   });
 
   it("installCmd with --yes fails fast for missing presets without prompting", async () => {
@@ -502,18 +472,11 @@ describe("commands", () => {
   });
 });
 
-/**
- * A declined overwrite prompt must be exit code 1, as `docs/CLI.md` documents, and must install
- * nothing. Driven through a child process because that is the only way to observe the real exit
- * code, and because the prompt needs a real stdin at EOF — which is also the case that used to hang
- * forever instead of declining. `confirm` is imported directly by `installCmd`, so there is no
- * in-process seam to stub without adding one to production code for the test's benefit.
- */
+// A child process: only a real stdin at EOF shows the exit code, and a hang.
 describe("installCmd with a declined overwrite prompt", () => {
   it("exits 1 and installs nothing when stdin is at EOF", async () => {
     const projectRoot = createTempRoot();
     copyFixtureSource(projectRoot);
-    // A non-empty platform directory is what triggers the collision prompt.
     mkdirSync(join(projectRoot, ".claude"), { recursive: true });
     writeFileSync(join(projectRoot, ".claude", "settings.local.json"), '{"pre": "existing"}');
 
@@ -533,7 +496,6 @@ describe("installCmd with a declined overwrite prompt", () => {
     const stderr = await new Response(child.stderr).text();
     expect(await child.exited).toBe(1);
     expect(stderr).toContain("Aborted by user.");
-    // Nothing from the source reached the destination, and what was already there is untouched.
     expect(existsSync(join(projectRoot, ".claude", "agents"))).toBe(false);
     expect(existsSync(join(projectRoot, ".claude", ".ulis-manifest.json"))).toBe(false);
     expect(readFileSync(join(projectRoot, ".claude", "settings.local.json"), "utf8")).toBe('{"pre": "existing"}');

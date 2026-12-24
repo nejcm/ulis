@@ -11,7 +11,6 @@ afterEach(() => {
   cleanupInstallTempRoots();
 });
 
-// runInstall: MCP server config merge across Claude project and global installs.
 describe("runInstall", () => {
   it("writes Claude MCP servers to <project>/.mcp.json on a project install", async () => {
     const root = createTempRoot();
@@ -128,11 +127,6 @@ describe("runInstall", () => {
   );
 
   it("overlays generated MCP servers into ~/.claude.json without removing unmanaged servers", async () => {
-    // Regression: ULIS used to capture only the `mcpServers` slice of an
-    // existing ~/.claude.json and write back just that slice, wiping every
-    // other key (projects, enabledPlugins, theme, history, ...). Global Claude
-    // installs must preserve user-owned keys and unmanaged MCP servers while
-    // overwriting generated values at the same paths.
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
     const outputDir = join(sourceDir, "generated");
@@ -149,13 +143,11 @@ describe("runInstall", () => {
       join(userHome, ".claude.json"),
       JSON.stringify(
         {
-          // Claude Code-owned state that MUST survive an install:
           theme: "dark",
           projects: { "/home/me/repo": { lastModified: "2026-05-15", history: ["msg1", "msg2"] } },
           enabledPlugins: { "marketplace@example": true },
           autoUpdatesChannel: "latest",
           telemetryStatus: "enabled",
-          // Existing MCP servers are merged by name:
           mcpServers: { existing: { command: "old" }, shared: { command: "old" } },
         },
         null,
@@ -173,7 +165,6 @@ describe("runInstall", () => {
       logger: silentLogger,
     });
 
-    // Existing state and unmanaged MCP servers survive; generated conflicts win.
     expect(JSON.parse(read(join(userHome, ".claude.json")))).toEqual({
       theme: "dark",
       projects: { "/home/me/repo": { lastModified: "2026-05-15", history: ["msg1", "msg2"] } },
@@ -196,7 +187,6 @@ describe("runInstall", () => {
     mkdirSync(userHome, { recursive: true });
 
     write(join(outputDir, "claude", "settings.json"), "{}");
-    // No generated .claude.json (empty mcp.yaml scenario).
     write(
       join(userHome, ".claude.json"),
       JSON.stringify(
@@ -220,7 +210,6 @@ describe("runInstall", () => {
       logger: silentLogger,
     });
 
-    // No generated file means the existing file is left unchanged.
     expect(JSON.parse(read(join(userHome, ".claude.json")))).toEqual({
       theme: "dark",
       projects: { "/home/me/repo": { lastModified: "2026-05-15" } },

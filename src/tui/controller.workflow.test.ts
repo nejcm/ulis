@@ -1,5 +1,3 @@
-// TuiController preference-file round-tripping (future-version preferences left untouched) and the
-// action run lifecycle: start/cancel/fail/exit, shutdown grace, and Ctrl+C during a running action.
 import { afterEach, describe, expect, it } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -57,7 +55,6 @@ describe("TUI workflow runs", () => {
   it("shows the failure message and error log when a run throws", async () => {
     const harness = await createHarness();
 
-    // No presets are selected, so the preset validation has nothing to read.
     await harness.controller.handleEffect({ type: "start", action: "presetValidate" });
 
     expect(harness.controller.state.resultTitle).toContain("Failed");
@@ -295,8 +292,6 @@ describe("TUI workflow runs", () => {
     await harness.controller.handleEffect({ type: "initSource" });
 
     expect(calls).toEqual(["init", "build"]);
-    // Same cwd the plan screen resolved with: without it the resumed action plans against
-    // `process.cwd()` and can install somewhere the user was never shown.
     expect(resumeOptions[0]!.cwd).toBe("/tmp/ulis-injected-cwd");
     expect(resumeOptions[0]!.signal).toBeDefined();
     expect(harness.controller.state.pendingAction).toBeUndefined();

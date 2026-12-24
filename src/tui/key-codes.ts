@@ -1,11 +1,8 @@
-/** Raw key-event normalization and classification, shared by the key-dispatch state machine. */
-
 export type NavigationDirection = "up" | "down";
 
 const KEY_DUPLICATE_WINDOW_MS = 35;
 let lastKeyEvent: { readonly id: string; readonly at: number } | undefined;
 
-/** Clears duplicate-key tracking for a fresh session; called from `createInitialState` in state-model.ts. */
 export function resetDuplicateKeyTracking(): void {
   lastKeyEvent = undefined;
 }
@@ -90,7 +87,6 @@ export function normalizeKey(rawKey: string): string {
     : rawKey;
 }
 
-/** Advances `state.cursor` by one row in the given direction, wrapping at `[0, lastIndex]`. */
 export function moveCursor(state: { cursor: number }, key: string, lastIndex: number): void {
   const direction = getNavigationDirection(key);
   if (!direction) return;

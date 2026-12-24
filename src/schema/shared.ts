@@ -1,13 +1,6 @@
 import { z } from "zod";
 
-/**
- * A package a `skills.yaml` or `extensions.yaml` entry names, for `npx <name>` / `bunx <name>`.
- * Legitimate values are npm specs, `owner/repo/path` shorthands and https URLs; none of them begins
- * with `-`, and a name that does lands in option position instead of argument position - a remote
- * source naming a skill `--registry=https://evil.example` would redirect the install the user just
- * approved. Whitespace is refused for the same reason it is refused in argv on Windows: it splits
- * one reviewed argument into two.
- */
+// A leading `-` would land in option position: `--registry=…` redirects the install the user just approved.
 export const PackageNameSchema = z
   .string()
   .regex(/^[^-\s]\S*$/u, "must not start with '-' or contain whitespace, or it would read as a command-line option");
@@ -24,7 +17,6 @@ export const ToolPermissionsSchema = z
     bash: z.boolean().default(false),
     search: z.boolean().default(false),
     browser: z.boolean().default(false),
-    // Can spawn subagents: true = any, string[] = allowlist of agent names
     agent: z.union([z.boolean(), z.array(z.string())]).optional(),
   })
   .or(z.string());

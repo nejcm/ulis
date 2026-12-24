@@ -1,9 +1,3 @@
-/**
- * Generates docs/REFERENCE.md from the ULIS Zod schemas.
- * Each top-level schema becomes a section with a field table.
- *
- * Usage: bun run gen:reference
- */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -20,8 +14,6 @@ import {
 
 const outDir = resolve(join(import.meta.dirname, "../..", "docs"));
 mkdirSync(outDir, { recursive: true });
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 interface JsonSchemaNode {
   type?: string | string[];
@@ -50,14 +42,11 @@ interface JsonSchemaNode {
   definitions?: Record<string, JsonSchemaNode>;
 }
 
-/** How many enum members are spelled out before the type collapses to a count. */
 const ENUM_INLINE_LIMIT = 6;
-/** Guard against pathological nesting; ULIS schemas stay well under this. */
 const MAX_DEPTH = 4;
 /** `z.int()` emits the safe-integer range as bounds; those carry no information here. */
 const SAFE_INT_BOUNDS = new Set<number>([Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]);
 
-/** Escapes the characters that would break out of a Markdown table cell. */
 function cell(text: string): string {
   return text.replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
 }
@@ -66,7 +55,6 @@ function code(text: string): string {
   return `\`${text}\``;
 }
 
-/** Resolves `$ref` pointers back to the `$defs`/`definitions` block of the root schema. */
 function deref(node: JsonSchemaNode, root: JsonSchemaNode): JsonSchemaNode {
   if (!node.$ref) return node;
   const name = node.$ref.replace(/^#\/(?:\$defs|definitions)\//, "");
@@ -78,7 +66,6 @@ function isObjectNode(node: JsonSchemaNode): boolean {
   return node.type === "object" || node.properties !== undefined;
 }
 
-/** Record schemas (`z.record`) carry their value shape on `additionalProperties`. */
 function recordValue(node: JsonSchemaNode): JsonSchemaNode | undefined {
   const extra = node.additionalProperties;
   if (!extra || typeof extra === "boolean") return undefined;
@@ -146,7 +133,6 @@ function row(label: string, node: JsonSchemaNode, required: boolean, root: JsonS
   );
 }
 
-/** Emits one row per property, descending into nested objects, records and object arrays. */
 function renderRows(node: JsonSchemaNode, root: JsonSchemaNode, depth = 0): string[] {
   if (depth > MAX_DEPTH) return [];
   const n = deref(node, root);
@@ -194,8 +180,6 @@ function renderSection(title: string, note: string, schema: z.ZodType): string {
   lines.push("");
   return lines.join("\n");
 }
-
-// ─── Build document ───────────────────────────────────────────────────────────
 
 const sections: Array<{ title: string; note: string; schema: z.ZodType }> = [
   {

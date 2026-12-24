@@ -4,11 +4,7 @@ import { join } from "node:path";
 import type { Logger } from "../build.js";
 import { cleanupTempRoots, createTempRoot as createRoot, readTextFile, writeTextFile } from "./fs.js";
 
-// Bun scopes a module's top-level hooks to whichever test file first evaluates the module, not to
-// every importer, so a module-scope hook here would clean up after exactly one of the 13 install
-// test files and leak a full generated install tree per test in the other 12. Each install test
-// file tracks and rmSync's its own roots instead - see cleanupInstallTempRoots below, which every
-// split file must call from its own literal afterEach.
+// No module-level `afterEach`: Bun would run it for the first importing test file only.
 const tmpRoots: string[] = [];
 
 export function createTempRoot(): string {

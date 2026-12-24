@@ -1,9 +1,5 @@
 import type { Tone } from "./view/index.js";
 
-/**
- * ULIS palette. Accents are fixed teal/cyan so the brand reads the same in every
- * terminal; everything else stays close to the terminal's own foreground tones.
- */
 export const THEME = {
   accent: "#22d3ee",
   accentDim: "#0e7490",

@@ -21,13 +21,6 @@ function supportsColor(stream: NodeJS.WriteStream): boolean {
   return process.env.FORCE_COLOR !== undefined || stream.isTTY === true;
 }
 
-/**
- * Sanitized here, at the single sink every log line passes through. Much of what gets logged is
- * remote-controlled - preset names, copied file names, alias names, child process output - and a
- * wrapper that must be remembered at each call site is one forgotten call away from letting a
- * remote source forge or erase the trust preview. Idempotent, so text already sanitized upstream
- * passes through unchanged.
- */
 export function formatLogMessage(level: LogLevel, raw: string, enabled = supportsColor(process.stdout)): string {
   const message = sanitizeLogText(raw);
   if (level === "dim") return paint(DIM, message, enabled);

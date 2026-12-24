@@ -4,7 +4,6 @@ export interface ManagedPlatformLayout {
   readonly nativeRoot: readonly string[];
   readonly agentDirectories: readonly string[];
   readonly agentExtension: string;
-  /** Agent directories an older ULIS wrote; accepted in a previous manifest so the next install can prune them. */
   readonly legacyAgentDirectories?: readonly string[];
 }
 

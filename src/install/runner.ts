@@ -7,10 +7,6 @@ import { formatCommandPreview } from "./preview.js";
 import { runtimeDependencies } from "./runtime.js";
 import type { AsyncCommandResult, Runner as InstallRunner } from "./types.js";
 
-/**
- * Resolve which package runner to use for `extensions.yaml` entries.
- * Precedence: CLI flag → config.yaml → auto-detect (`bunx` if present, else `npx`).
- */
 export function resolveRunner({
   cliFlag,
   configValue,
@@ -25,7 +21,6 @@ export function resolveRunner({
   return hasCommand("bunx") ? "bunx" : "npx";
 }
 
-/** {@link commandExistsOnPath}, bound to this module's mockable spawn. */
 export function commandExists(command: string): boolean {
   return commandExistsOnPath(command, runCommand);
 }
@@ -46,7 +41,6 @@ export function formatCommandFailure(result: {
   const stdout = typeof result.stdout === "string" ? result.stdout : "";
   const stderr = typeof result.stderr === "string" ? result.stderr : "";
   const combined = `${stdout}\n${stderr}`
-    // oxlint-disable-next-line no-control-regex
     .replace(/\u001b\[[0-9;]*m/gu, "")
     .split("\n")
     .map((line) => line.trim())
@@ -76,9 +70,7 @@ export async function runSkillCommand(
   args: readonly string[],
   options: Parameters<typeof spawn>[2],
 ): Promise<AsyncCommandResult> {
-  // The one place every skill, extension and clone launch passes through, so the shell check
-  // belongs here rather than at each caller. `.cmd` shims force `shell: true` on Windows, which
-  // means argv is concatenated rather than escaped — see {@link assertShellSafeArgv}.
+  // `.cmd` shims force `shell: true` on Windows, where argv is concatenated instead of escaped.
   if (options?.shell) assertShellSafeArgv([command, ...args]);
   try {
     return await runtimeDependencies.runAsyncCommand(command, args, options);

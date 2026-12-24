@@ -16,10 +16,6 @@ afterEach(() => {
   for (const root of tmpRoots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-/**
- * Copy `example/` into a temp dir so a build that does reach the generator cannot write into the
- * repository - the point of the --target tests is that it never gets that far.
- */
 function createExampleSource(): string {
   const root = mkdtempSync(join(tmpdir(), "ulis-cli-"));
   tmpRoots.push(root);
@@ -28,7 +24,6 @@ function createExampleSource(): string {
   return source;
 }
 
-/** Spawn the real CLI the same way `cli-prune.test.ts` does: the test runtime executing `src/cli.ts`. */
 function runCli(args: readonly string[]): { status: number | null; stdout: string; stderr: string } {
   const result = spawnSync(process.execPath, [cliPath, ...args], { cwd: repoRoot, encoding: "utf8" });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -41,7 +36,6 @@ describe("CLI command dispatch", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('Unknown command: "frobnicate"');
     expect(result.stderr).toContain("ulis --help");
-    // The help text must not be printed on success streams for a failed invocation.
     expect(result.stdout).toBe("");
   });
 
@@ -100,7 +94,6 @@ describe("CLI help and version flags", () => {
 
 describe("CLI --target coercion", () => {
   it("rejects a bare --target", () => {
-    // cac catches the missing value itself; the assertion pins that it never reaches platform parsing.
     const result = runCli(["build", "--target"]);
 
     expect(result.status).toBe(1);

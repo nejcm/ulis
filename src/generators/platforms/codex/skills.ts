@@ -7,7 +7,6 @@ import { partitionReservedExtras, serializeYamlLines, toYamlComment } from "../.
 import type { FileArtifact } from "../../types.js";
 import { toYamlString } from "./format.js";
 
-/** Root keys this generator emits itself; a pass-through field may not claim one. */
 const RESERVED_SECTIONS = ["model", "interface", "policy", "dependencies"];
 
 export function buildCodexSkillArtifacts(skill: ParsedSkill): FileArtifact[] {
@@ -16,7 +15,6 @@ export function buildCodexSkillArtifacts(skill: ParsedSkill): FileArtifact[] {
   const fm = skill.frontmatter;
   const codexPlatform = fm?.platforms?.codex;
 
-  // Destructure known/specially-handled fields; everything else passes through.
   const {
     enabled: _enabled,
     model: _model,
@@ -90,9 +88,6 @@ export function buildCodexSkillArtifacts(skill: ParsedSkill): FileArtifact[] {
       }
     }
 
-    // The document's own section names are generated, so a pass-through field may not claim one:
-    // a second `policy:` mapping is a duplicate key that a last-one-wins reader resolves in the
-    // source's favour, which would undo `allow_implicit_invocation`.
     const { extras, notes } = partitionReservedExtras(codexSkillExtra, RESERVED_SECTIONS);
     yamlLines.push(...notes.map(toYamlComment));
     yamlLines.push(...serializeYamlLines(extras));

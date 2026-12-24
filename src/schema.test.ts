@@ -1,4 +1,3 @@
-// oxlint-disable no-unsafe-optional-chaining
 import { describe, expect, it } from "bun:test";
 
 import {
@@ -18,11 +17,11 @@ describe("AgentFrontmatterSchema", () => {
     });
     expect(result.description).toBe("A test agent");
     expect(result.model).toBeUndefined();
-    expect(result.tags).toEqual([]); // default
+    expect(result.tags).toEqual([]);
     const tools = result.tools;
     if (typeof tools === "string") throw new Error("expected tools object");
     expect(tools.read).toBe(true);
-    expect(tools.bash).toBe(false); // default
+    expect(tools.bash).toBe(false);
   });
 
   it("accepts a safe explicit agent name", () => {
@@ -147,7 +146,7 @@ describe("AgentFrontmatterSchema", () => {
       AgentFrontmatterSchema.parse({
         description: "x",
         tools: {},
-        security: { requireApproval: ["network"] }, // not in enum
+        security: { requireApproval: ["network"] },
       }),
     ).toThrow();
   });
@@ -213,10 +212,10 @@ describe("SkillFrontmatterSchema", () => {
     const result = SkillFrontmatterSchema.parse({ name: "a-skill", description: "A skill" });
     expect(result?.name).toBe("a-skill");
     expect(result?.description).toBe("A skill");
-    expect(result?.userInvocable).toBe(true); // default
-    expect(result?.allowModelInvocation).toBe(true); // default
-    expect(result?.allowImplicitInvocation).toBe(true); // default
-    expect(result?.tags).toEqual([]); // default
+    expect(result?.userInvocable).toBe(true);
+    expect(result?.allowModelInvocation).toBe(true);
+    expect(result?.allowImplicitInvocation).toBe(true);
+    expect(result?.tags).toEqual([]);
   });
 
   it("rejects missing description", () => {
@@ -471,12 +470,6 @@ describe("SkillsConfigSchema", () => {
   });
 });
 
-/**
- * A name reaches argv as `npx skills@latest add <name> ...` / `<runner> <name> ...`, and a remote
- * source writes it. One starting with `-` parses as an option to that CLI - `--registry=…` would
- * redirect the very install the trust preview showed - so it is refused at the input contract
- * rather than escaped at each spawn site.
- */
 describe("package names in skills.yaml and extensions.yaml", () => {
   const optionShaped = ["--registry=https://evil.example", "-g", "pkg --registry=https://evil.example"];
 

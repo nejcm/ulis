@@ -32,9 +32,6 @@ export const PRESERVED_NATIVE_CONFIGS = [
   },
   {
     platform: "claude",
-    // Machine-local overrides Claude Code owns. ULIS only contributes what a raw
-    // fragment provides, so the existing file is the base and generated values
-    // overlay on top; with no generated file the user's file is left untouched.
     label: "settings.local.json",
     names: ["settings.local.json"],
     generatedPath: (context) => join(context.outputDir, "claude", "settings.local.json"),
@@ -48,17 +45,7 @@ export const PRESERVED_NATIVE_CONFIGS = [
     label: ".claude.json / .mcp.json",
     names: [".claude.json", ".mcp.json"],
     generatedPath: (context) => join(context.outputDir, "claude", ".claude.json"),
-    // Claude Code reads MCP servers from two different files depending on scope:
-    // - Global install (~): user-scope `~/.claude.json` (huge file Claude Code owns —
-    //   `projects`, `enabledPlugins`, history, theme, telemetry, ... — ULIS only
-    //   contributes `mcpServers`).
-    // - Project install (<cwd>): project-scope `<cwd>/.mcp.json` (committed, just `{ mcpServers }`).
-    // The generated `.claude.json` content (`{ mcpServers: {...} }`) fits both formats.
-    // Merge behavior differs by mode:
-    // - Global (~/.claude.json): overlay generated MCP values onto the complete
-    //   existing file, preserving all absent keys and unmanaged MCP servers.
-    // - Project (<cwd>/.mcp.json): "file" — the file is just `{ mcpServers }`,
-    //   retaining the existing selective merge behavior.
+    // Claude Code reads MCP servers from `~/.claude.json` globally, but from `<cwd>/.mcp.json` in a project.
     targetPath: (context) =>
       isSamePath(context.destBase, context.userHome)
         ? join(context.destBase, ".claude.json")
@@ -118,8 +105,6 @@ export const PRESERVED_NATIVE_CONFIGS = [
   },
   {
     platform: "hermes",
-    // Hermes owns this file (`hermes config set` rewrites it); ULIS contributes `mcp_servers` and
-    // raw-fragment keys only, so the existing file is the base. There is no project-level config.yaml.
     label: "config.yaml",
     names: ["config.yaml"],
     generatedPath: (context) => join(context.outputDir, "hermes", "config.yaml"),
@@ -139,13 +124,10 @@ export const PRESERVED_NATIVE_CONFIGS = [
     mcpKey: "mcpServers",
     overlay: "json",
     jsonComments: true,
-    // User-local secrets, local overrides and global_rules.md: never written or pruned, raw fragments included.
     reservedNames: ["mcp_config.local.json", "config.local.json", "global_rules.md"],
   },
   {
     platform: "devin",
-    // Devin saves approvals and user settings here, so the existing file is the base; ULIS overlays only
-    // `permissions` (when `permissions.devin` is set) and raw-fragment keys.
     label: "config.json",
     names: ["config.json"],
     generatedPath: (context) => join(context.outputDir, "devin", "config.json"),

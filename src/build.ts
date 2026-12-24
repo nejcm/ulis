@@ -29,18 +29,9 @@ export interface Logger {
 
 export interface BuildOptions {
   readonly targets?: readonly Platform[];
-  /**
-   * Path to the ulis source tree (e.g. `./.ulis/` or `~/.ulis/` or a fixture path).
-   * Required.
-   */
   readonly sourceDir: string;
-  /**
-   * Directory to write generated per-platform subtrees into.
-   * Defaults to `<sourceDir>/generated`.
-   */
   readonly outputDir?: string;
   readonly logger?: Logger;
-  /** Resolved presets to merge into the project before building. Applied in order; base wins. */
   readonly presets?: readonly ResolvedPreset[];
 }
 
@@ -51,20 +42,14 @@ export interface TargetOptionInput {
 
 export interface AnalyzeProjectOptions {
   readonly sourceExcerpts?: boolean;
-  /**
-   * Path to the ulis source tree (e.g. `./.ulis/` or `~/.ulis/` or a fixture path).
-   * Required.
-   */
   readonly sourceDir: string;
   readonly logger?: Logger;
-  /** Resolved presets to merge into the project before validating. Applied in order; base wins. */
   readonly presets?: readonly ResolvedPreset[];
 }
 
 export interface AnalyzePresetsOptions {
   readonly sourceExcerpts?: boolean;
   readonly logger?: Logger;
-  /** Resolved presets to merge without a base source. Applied in order; later presets win conflicts. */
   readonly presets: readonly ResolvedPreset[];
 }
 
@@ -126,9 +111,6 @@ function validateAndReport(parsed: ParsedProject, logger: Logger): ProjectAnalys
   return { project: parsed, diagnostics, errorCount, warningCount };
 }
 
-/**
- * Parse and validate a source tree without writing generated files.
- */
 export function analyzeProject(options: AnalyzeProjectOptions): ProjectAnalysis {
   const logger = options.logger ?? defaultLogger;
   const sourceDir = resolve(options.sourceDir);
@@ -178,9 +160,6 @@ export function analyzeProject(options: AnalyzeProjectOptions): ProjectAnalysis 
   return validateAndReport(parsed, logger);
 }
 
-/**
- * Parse and validate selected presets as an installable source without a base tree.
- */
 export function analyzePresets(options: AnalyzePresetsOptions): ProjectAnalysis {
   const logger = options.logger ?? defaultLogger;
   const presets = options.presets;
@@ -221,9 +200,6 @@ export function analyzePresets(options: AnalyzePresetsOptions): ProjectAnalysis 
   return validateAndReport(parsed, logger);
 }
 
-/**
- * Parse, validate, and generate all requested platform outputs.
- */
 export function runBuild(options: BuildOptions): BuildResult {
   const logger = options.logger ?? defaultLogger;
   const sourceDir = resolve(options.sourceDir);
@@ -246,8 +222,7 @@ export function runBuild(options: BuildOptions): BuildResult {
     writeResult(result, outDir, target, logger, remoteUrls);
   }
 
-  // The pre-release root record described the whole generated tree. Only a full build can replace
-  // everything it may have covered, so narrow builds leave the opaque refusal flag in place.
+  // A legacy root record covers the whole tree, so only a full build may clear its refusal.
   if (PLATFORMS.every((platform) => activeTargets.includes(platform))) {
     rmSync(legacyRootRecordPath(outputDir), { force: true, recursive: true });
   }

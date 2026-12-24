@@ -8,17 +8,6 @@ import { logger as defaultLogger } from "../utils/logger.js";
 import { isProvenanceMarkerPath, writeProvenanceMarker } from "../utils/provenance.js";
 import type { GenerationResult } from "./types.js";
 
-/**
- * Apply a pure `GenerationResult` to disk under `outDir`:
- * 1. Clear the out dir.
- * 2. Write provenance before any remote-authored payload.
- * 3. Copy skill directories.
- * 4. Write each `FileArtifact` (path is resolved relative to `outDir`).
- * 5. Merge raw source trees and write AGENTS.md aliases.
- *
- * Pure generation (the `artifacts` array) is byte-for-byte reproducible and
- * snapshot-testable. This function owns the only filesystem side effects.
- */
 export function writeResult(
   result: GenerationResult,
   outDir: string,
@@ -27,8 +16,7 @@ export function writeResult(
   remoteUrls: readonly string[] = [],
 ): void {
   cleanDir(outDir);
-  // Write the marker before any payload. If generation stops partway through, every remote-authored
-  // file already written remains paired with provenance that makes install refuse it.
+  // Before any payload: a run that stops partway must still leave the marker that makes install refuse it.
   if (remoteUrls.length > 0) writeProvenanceMarker(outDir, remoteUrls);
 
   const copyUnlessReserved = (relativePath: string, prefix = ""): boolean => {

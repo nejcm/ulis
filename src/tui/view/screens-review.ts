@@ -1,29 +1,9 @@
-/**
- * Install-review and preset-install-review screens: the trust-gate rendering
- * (`remoteCommandRows`, `remoteWarningRows`, `formatRemoteSource`, `isRemoteReview`) plus the
- * consent-surface command line the user reads before an install runs (`formatInstallCommand`,
- * `quoteCommandArg`) live here rather than in `primitives.ts`, so a security reviewer auditing the
- * trust gate finds the whole surface - warnings and the exact command they gate - in one file.
- */
 import { sanitizeConsentText } from "../../utils/redact.js";
 import { formatFlow, formatPresetSourceMode, formatPresets, planSource } from "../selectors.js";
 import { PRESET_INSTALL_REVIEW_BACK_ROW, PRESET_INSTALL_REVIEW_START_ROW, type TuiState } from "../state-model.js";
 import { displayWidth, field, formatPlatforms, middleElide, notice, option, pane } from "./primitives.js";
 import { MIN_COLUMNS, REVIEW_CONTROLS, REVIEW_MOUSE_CONTROL, type ScreenView, type ViewRow } from "./types.js";
 
-/**
- * The trust boundary for TUI-initiated remote installs: every entry here is code from a repository
- * the user did not write. The planner decides what qualifies and adds classes over time - some
- * entries run during the install, others are files a host agent executes on its own afterwards -
- * so the framing stays deliberately general rather than naming the classes it happens to list
- * today. Text is pre-sanitised by the planner, so a hostile manifest cannot forge or hide a line.
- * Renders nothing when the install is purely local.
- *
- * An empty list is not "nothing happens": it means nothing this planner recognises as executable,
- * while the remote tree's agents, skills, rules and instructions still land in the destination.
- * `confirmRemoteCommands` in `install/trust-gate.ts` refuses to skip its gate there for exactly that reason,
- * so this screen keeps its own gate - in the CLI's own words, so both surfaces say one thing.
- */
 function remoteCommandRows(state: TuiState): ViewRow[] {
   if (!isRemoteReview(state)) return [];
   if (state.remoteCommands.length === 0) {
@@ -37,8 +17,7 @@ function remoteCommandRows(state: TuiState): ViewRow[] {
         kind: "text",
         text: `  Its files will still be installed for: ${formatPlatforms(state.platforms)}.`,
         tone: "muted",
-        // A consent row even though it lists no command: it is the only thing on this screen that
-        // has to be read before an empty-plan remote install may start.
+        // A consent row without a command: an empty-plan remote install must still be acknowledged.
         consent: "command",
       },
     ];
@@ -65,8 +44,6 @@ function remoteWarningRows(state: TuiState, columns: number): ViewRow[] {
   return [
     {
       kind: "text",
-      // With nothing recognised there is no count to state, but the install is no less remote:
-      // the banner drops to what remains true rather than disappearing.
       text:
         count === 0
           ? "REMOTE: source files WILL be installed"
@@ -78,11 +55,7 @@ function remoteWarningRows(state: TuiState, columns: number): ViewRow[] {
   ];
 }
 
-/**
- * Whether this review is installing something the user did not write. Keyed on the source rather
- * than on the command list, because an empty list is a plan the enumeration did not recognise, not
- * a local install.
- */
+// Keyed on the source: an empty command list is a plan nobody recognised, not a local install.
 function isRemoteReview(state: TuiState): boolean {
   return state.remoteCommandSource !== "" || state.remoteCommands.length > 0;
 }
