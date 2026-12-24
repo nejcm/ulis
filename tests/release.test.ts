@@ -30,8 +30,14 @@ describe.skipIf(process.platform === "win32" || !npm)("release script", () => {
   let remote: string;
   let env: Record<string, string>;
 
-  function sh(cmd: string[], cwd = repo, extra: Record<string, string> = {}) {
-    const result = Bun.spawnSync(cmd, { cwd, env: { ...env, ...extra }, stdout: "pipe", stderr: "pipe" });
+  function sh(cmd: string[], cwd = repo, extra: Record<string, string> = {}, input = "") {
+    const result = Bun.spawnSync(cmd, {
+      cwd,
+      env: { ...env, ...extra },
+      stdin: Buffer.from(input),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     return { code: result.exitCode, out: `${result.stdout}${result.stderr}`.trim() };
   }
   function git(...args: string[]): string {
@@ -203,6 +209,70 @@ describe.skipIf(process.platform === "win32" || !npm)("release script", () => {
     expect(nextRun().code).toBe(0);
     expect(published()).toEqual(["fixture@1.0.1"]);
     expect(onMaster("v1.0.1")).toBe(true);
+  });
+
+  it("recovers from several releases in a row that only reached their tags", () => {
+    hook("update", 'case "$1$REVIEWED" in refs/heads/master) exit 1;; esac');
+    const other = join(dir, "other");
+    for (const version of ["1.0.1", "1.0.2", "1.0.3"]) {
+      sh(["git", "commit", "--allow-empty", "-m", `fix: for ${version}`], other);
+      expect(sh(["git", "push"], other, { REVIEWED: "1" }).code).toBe(0);
+      expect(nextRun().code).toBe(0);
+      expect(published()).toContain(`fixture@${version}`);
+      expect(onMaster(`v${version}`)).toBe(false);
+    }
+    expect(nextRun()).toMatchObject({ code: 0, out: expect.stringContaining("skipping publish") });
+  });
+
+  it.each(["v1.1.0", "v1.1.0-beta.1"])("ignores %s when it was released from another branch", (tag) => {
+    git("checkout", "-b", "develop");
+    writeFileSync(join(repo, "code.js"), "2\n");
+    git("commit", "-am", "feat: unfinished");
+    git("commit", "--allow-empty", "-m", `chore(release): ${tag.slice(1)}`);
+    git("tag", tag);
+    git("push", "origin", tag);
+    git("checkout", "master");
+    commit("fix: a");
+    git("push");
+    expect(nextRun({ PUBLISH: "rejected" }).code).toBe(1);
+    expect(nextRun().code).toBe(0);
+    expect(published()).toEqual(["fixture@1.0.1"]);
+    expect(onMaster("v1.0.1")).toBe(true);
+    expect(onMaster(tag)).toBe(false);
+    expect(nextRun()).toMatchObject({ code: 0, out: expect.stringContaining("skipping publish") });
+  });
+
+  it("ignores a prerelease cut directly from master", () => {
+    git("checkout", "-b", "develop");
+    sh(["npm", "version", "1.1.0-beta.1", "--message", "chore(release): %s"]);
+    git("push", "origin", "v1.1.0-beta.1");
+    git("checkout", "master");
+    expect(pushAndRelease("fix: a").code).toBe(0);
+    expect(masterVersion()).toBe("1.0.1");
+  });
+
+  it("leaves the repo untouched when the local prompt is declined, and merges the release once accepted", () => {
+    commit("fix: a");
+    git("push");
+    sh(["git", "pull", "-q"], join(dir, "other"));
+    nextRun({ MOVE_MASTER: "fix: b" });
+    expect(onMaster("v1.0.1")).toBe(false);
+
+    const local = { CI: "", GITHUB_ACTIONS: "" };
+    git("fetch");
+    git("reset", "--hard", "origin/master");
+    const head = git("rev-parse", "HEAD");
+    for (const answer of ["n\n", ""]) {
+      expect(sh([process.execPath, script], repo, local, answer).code).toBe(0);
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "-sb", "--porcelain")).toBe("## master...origin/master");
+      expect(published()).toEqual(["fixture@1.0.1"]);
+    }
+
+    expect(sh([process.execPath, script], repo, local, "y\n").code).toBe(0);
+    expect(published()).toEqual(["fixture@1.0.1", "fixture@1.0.2"]);
+    expect(onMaster("v1.0.1")).toBe(true);
+    expect(masterVersion()).toBe("1.0.2");
   });
 
   it("does not merge a newer tag that brings other changes", () => {
