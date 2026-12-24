@@ -62,6 +62,15 @@ function parseRunner(value: unknown): "npx" | "bunx" | undefined {
   throw new Error(`Invalid --runner: "${String(value)}". Expected "npx" or "bunx".`);
 }
 
+/** cac drops options that would reach a prototype instead of reporting them as unknown. */
+function rejectPrototypeOptions(argv: readonly string[]): void {
+  for (const arg of argv) {
+    if (arg === "--") return;
+    const name = /^--(?!-)([^=]+)/.exec(arg)?.[1] ?? "";
+    if (/(?:^|\.)(?:__proto__|prototype)(?:\.|$)/.test(name)) throw new Error(`Unknown option \`--${name}\``);
+  }
+}
+
 async function main(): Promise<void> {
   const cli = cac("ulis");
 
@@ -170,6 +179,7 @@ async function main(): Promise<void> {
     throw new Error(`Unknown command: "${String(command)}". Run \`ulis --help\` to see the available commands.`);
   }
 
+  rejectPrototypeOptions(process.argv.slice(2));
   await cli.runMatchedCommand();
 }
 
