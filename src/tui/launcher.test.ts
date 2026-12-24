@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { EventEmitter } from "node:events";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { BUN_REQUIRED_MESSAGE, findBunExecutable, launchTuiWithBun, resolveTuiEntrypoint } from "./launcher.js";
 
@@ -264,5 +264,11 @@ describe("Node CLI isolation", () => {
 
     expect(readFileSync(bundle, "utf-8")).not.toContain("@opentui/core");
     expect(readFileSync(bundle, "utf-8")).not.toMatch(/\bBun\.[A-Za-z_$][\w$]*/u);
+
+    // Bun's own bundle targets break dist/tui.js: `bun` marks it `@bun`, which fails before Bun 1.1.5, and `node`
+    // rewrites import.meta.main so that `bun dist/cli.js tui` starts the TUI twice.
+    const tui = readFileSync(join(dirname(bundle), "tui.js"), "utf-8");
+    expect(tui).toContain("if (import.meta.main)");
+    expect(tui).not.toContain("// @bun");
   });
 });

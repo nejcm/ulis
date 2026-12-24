@@ -43,7 +43,7 @@
   "scripts": {
     "build": "rm -rf dist && bun run build:cli && bun run build:tui && bun run gen:schemas && bun run copy:presets",
     "build:cli": "bun build src/cli.ts --outfile dist/cli.js --target node --format esm --packages external --banner '#!/usr/bin/env node'",
-    "build:tui": "bun build src/tui.ts --outfile dist/tui.js --target bun --format esm --packages external --banner '#!/usr/bin/env bun'",
+    "build:tui": "bun build src/tui.ts --outfile dist/tui.js --target browser --format esm --packages external --banner '#!/usr/bin/env bun'",
     "dev": "bun src/cli.ts build --source example",
     "dev:install": "bun src/tools/dev-install.ts",
     "clean": "rm -rf dist schemas",
