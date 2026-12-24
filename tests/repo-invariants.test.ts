@@ -76,7 +76,6 @@ describe("dependencies", () => {
       "cac",
       "gray-matter",
       "smol-toml",
-      "ts-deepmerge",
       "yaml",
       "zod",
     ]);

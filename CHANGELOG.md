@@ -25,6 +25,10 @@ Releases before this one predate this file. See [GitHub Releases](https://github
 - `ulis install` warns when replacing an agent or skill it did not install (an entry absent from the previous ownership manifest). The entry is still replaced, as before.
 - Root files outside `agents/` and `skills/` (rules, commands, `AGENTS.md`, `CLAUDE.md`, Cursor `permissions.json`) are swept through the ownership manifest on every platform, as OpenCode's already were. A rule removed, renamed or disabled for a platform no longer stays installed and active on Claude Code, Codex, Cursor or ForgeCode; `--no-prune` keeps it and makes it unmanaged. The sweep runs after the copy succeeds (only a stale entry standing where a generated file must land goes first), so a failed install leaves stale root files in place. Preserved native configs are no longer recorded as root entries and are never swept.
 
+### Security
+
+- Updated `smol-toml`, `zod`, `yaml`, `cac` and `@decimalturn/toml-patch` past published denial-of-service advisories, which the previous version ranges kept installs on. Removed `ts-deepmerge`, which nothing imported.
+
 ## [0.8.0] — 2026-08-20
 
 **`ulis install` could delete files it did not write.** Every release up to and including 0.7.0 swept the OpenCode destination directory clean of every top-level entry that was not in the generated set — ignoring `--no-prune` and ignoring the ownership manifest, which exists precisely to decide what ULIS may remove. On Linux and macOS, `--global` pointed that sweep at `~/opencode`, a directory the docs never named (they say `~/.config/opencode`). **If you have ever installed the `opencode` target, check `~/opencode`, `~/.opencode` and your projects' `.opencode/` for anything you put there yourself.** This one has nothing to do with remote sources — a purely local `ulis install` reached it. See **Fixed** below; the destination moves in this release and you have to act on the old one yourself.

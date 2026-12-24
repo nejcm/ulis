@@ -65,14 +65,13 @@
     "release": "tsx scripts/release.ts"
   },
   "dependencies": {
-    "@decimalturn/toml-patch": "~3.3.0",
+    "@decimalturn/toml-patch": "~3.3.6",
     "@opentui/core": "0.5.1",
-    "cac": "~7.0.0",
+    "cac": "~7.1.1",
     "gray-matter": "~4.0.3",
-    "smol-toml": "~1.6.1",
-    "ts-deepmerge": "~7.0.3",
-    "yaml": "~2.8.3",
-    "zod": "~4.4.1"
+    "smol-toml": "~1.9.1",
+    "yaml": "~2.9.1",
+    "zod": "~4.6.7"
   },
   "devDependencies": {
     "@nejcm/ulis": "file:.",
