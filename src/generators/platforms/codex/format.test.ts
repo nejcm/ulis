@@ -46,9 +46,7 @@ it.each([
   expect(parsed.value).toBe(value);
 });
 
-// A YAML 1.1 reader (PyYAML, Ruby Psych) breaks lines on LS and PS as well as LF; the `yaml`
-// reader here is 1.2 and does not, so mapping the separators onto newlines models the stricter
-// one — a surviving literal would become the live line it would have been.
+// Models a YAML 1.1 reader, which also breaks lines on LS and PS; the `yaml` package does not.
 it.each([
   ["LS", "\u2028"],
   ["PS", "\u2029"],
@@ -63,9 +61,6 @@ it.each([
   expect(parsed.description).toBe(value);
 });
 
-// TOML has no such hazard: its only newlines are LF and CRLF, so a literal separator inside a
-// basic string stays an ordinary character. Asserted rather than assumed, so a reader that ever
-// disagrees fails here instead of silently widening `toTomlString`.
 it.each([
   ["LS", "\u2028"],
   ["PS", "\u2029"],

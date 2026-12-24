@@ -12,7 +12,6 @@ afterEach(cleanupTempRoots);
 
 const fixturesDir = resolve(import.meta.dirname, "../../tests/fixtures");
 
-/** Stub `git clone` so the TUI remote paths need no network or `git`. */
 function mockClone(): string[] {
   const cloned: string[] = [];
   installTest.setRuntimeDependencies({
@@ -31,9 +30,7 @@ function mockClone(): string[] {
   return cloned;
 }
 
-// Typed against the real module rather than by hand: a signature this file gets wrong is a test
-// that proves nothing. The query string forces a fresh instance so the runtime stubs below are
-// scoped to this file.
+// The query string forces a fresh module, so the runtime stubs stay in this file.
 const actionsModule = (await import(`./actions.ts?real=${Date.now()}`)) as typeof import("./actions.js");
 const runTuiAction = actionsModule.runTuiAction;
 const __test = actionsModule.__test;
@@ -118,9 +115,7 @@ function installRuntimeFakes(): void {
       presetInstallCalls.push(options);
       return options.platforms ?? [];
     }) as never,
-    // Stubbed here, not per test: a real `runInstall` reached from a remote fixture resolves the
-    // URL as a relative path and writes a `https:/...` tree into the repo. Any test that gets
-    // further than it meant to must land in this recorder instead of on the disk.
+    // Stubbed for every test: a real `runInstall` would write a `https:/...` tree into the repo.
     runInstall: (async (options: (typeof installCalls)[number]) => {
       installCalls.push(options);
       return options.platforms ?? [];
@@ -191,7 +186,6 @@ describe("tui actions child process flow", () => {
     spawnedChildren.length = 0;
     const state = createInitialState();
 
-    // The review screen planned with this cwd; the child has to be told the same one.
     const run = runTuiAction(state, "build", createLogger(), { cwd: "/tmp/ulis-injected-cwd" });
     spawnedChildren[0]!.emitClose(0);
     await run;
@@ -430,12 +424,10 @@ describe("tui actions child process flow", () => {
     const run = runTuiAction(state, "install", logger, { signal: controller.signal });
     const child = spawnedChildren[0]!;
     controller.abort();
-    // A real child exits after SIGINT, once its own cleanup has run.
     child.emitClose(130);
 
     await expect(run).rejects.toThrow("install stopped by user");
     expect(child.killed()).toBe(true);
-    // SIGINT rather than a plain kill, so the child can remove anything it cloned.
     expect(child.killSignals()).toEqual(["SIGINT"]);
   });
 
@@ -446,8 +438,6 @@ describe("tui actions child process flow", () => {
     const controller = new AbortController();
     controller.abort();
 
-    // No child at all: spawning one here would arm the cancel grace timer with nothing left to
-    // clear it, stalling the run for CHILD_CANCEL_GRACE_MS on pipes nobody reads.
     const started = Date.now();
     await expect(
       runTuiAction(createInitialState(), "build", createLogger(), { signal: controller.signal }),
@@ -464,7 +454,6 @@ describe("tui actions child process flow", () => {
     state.sourceMode = "custom";
     state.customSource = "https://user:s3cret@github.com/o/r";
 
-    // `ulis build` rejects a remote source anyway; spawning would only leak the credentials.
     await expect(runTuiAction(state, "build", createLogger())).rejects.toThrow(/remote source/u);
     expect(spawnCalls).toHaveLength(0);
   });
@@ -502,7 +491,6 @@ describe("tui remote sources", () => {
     await runTuiAction(state, "validate", logger);
 
     expect(logger.successLogs.join("\n")).toContain("Validated");
-    // The URL is logged, never the temp path.
     expect(logger.infoLogs).toContain(`Source: ${url}`);
     expect(cloned).toHaveLength(1);
     expect(cloned.map(existsSync)).toEqual([false]);
@@ -555,10 +543,7 @@ describe("tui remote sources", () => {
 
     await runTuiAction(state, "presetInstall", createLogger(), { prepared });
 
-    // The clone reviewed on screen is the one installed.
     expect(calls[0]!.presets).toEqual(prepared.presets);
-    // Declared remote so the gate sees it, and the reviewed list rides along so the installer can
-    // check it against what it actually plans rather than being told to skip the prompt.
     expect(calls[0]!.remoteSources).toEqual([url]);
     expect(calls[0]!.approvedCommands).toEqual(prepared.commands);
     expect(calls[0]!.nonInteractive).toBeUndefined();
@@ -588,27 +573,16 @@ describe("tui remote sources", () => {
 
     await runTuiAction(state, "install", createLogger(), { prepared });
 
-    // Reads the clone...
     expect(calls[0]!.sourceDir).toBe("/tmp/ulis-remote-xyz/repo");
-    // ...but writes to the reviewed project directory, NOT the clone's parent.
     expect(calls[0]!.destBase).toBe(process.cwd());
     expect(calls[0]!.destBase).not.toContain("ulis-remote-xyz");
-    // The URL is logged, never the temp path, and consent came from the review screen.
     expect(calls[0]!.sourceLabel).toBe(url);
     expect(calls[0]!.remoteSources).toEqual([url]);
-    // Declared remote from the resolver's own `mode` (`planned.remote`), not hardcoded `true` - see
-    // the next test for why that distinction matters.
     expect(calls[0]!.sourceIsRemote).toBe(true);
     expect(calls[0]!.approvedCommands).toEqual(prepared.commands);
     expect(calls[0]!.nonInteractive).toBeUndefined();
   });
 
-  // Defensive branch, not reachable through the UI today (see the comment in `actions.ts` above
-  // this branch: `remoteRef` cannot be set for action "install"). Locks in correctness anyway:
-  // `sourceIsRemote` must follow the base source's own identity (`planned.remote`, false here)
-  // rather than the enclosing branch's remote condition - passing `true` here would drop that local
-  // source's own `.env` for no reason, and the trust-gate label must name the preset ref, not the
-  // local base path.
   it("keeps the local base source's identity when only a presets-only ref is remote", async () => {
     const calls: Record<string, unknown>[] = [];
     __test.setRuntimeDependencies({
@@ -618,7 +592,6 @@ describe("tui remote sources", () => {
       }) as never,
     });
     const state = createInitialState();
-    // Base source stays local (default "project" mode) - only the preset ref is remote.
     state.flow = "presetsOnly";
     state.presetSourceMode = "custom";
     state.customPresetSource = url;
@@ -634,9 +607,6 @@ describe("tui remote sources", () => {
     await runTuiAction(state, "install", createLogger(), { prepared });
 
     expect(calls[0]!.sourceIsRemote).toBe(false);
-    // The trust gate must attribute this run to the remote preset ref, not the local base source -
-    // `planned.sourceDir` is a local path here, and printing it as "the remote source" would be
-    // simply wrong, even though the gate itself still fires either way.
     expect(calls[0]!.sourceLabel).toBe(url);
     expect(calls[0]!.remoteSources).toEqual([url]);
   });
@@ -648,7 +618,6 @@ describe("tui remote sources", () => {
     state.sourceMode = "custom";
     state.customSource = url;
 
-    // The child runs with --yes, so this is the last gate: it must fail closed.
     await expect(runTuiAction(state, "install", createLogger())).rejects.toThrow(/review screen/u);
     expect(spawnCalls).toHaveLength(0);
   });
@@ -663,14 +632,12 @@ describe("tui remote sources", () => {
     const prepared = {
       action: "install" as const,
       fingerprint: reviewFingerprint(state, "install"),
-      // Always the clone, never the URL: without it `runInstall` would resolve the URL as a path.
       sourceDir: "/tmp/ulis-remote-xyz/repo",
       presets: [],
       commands: [],
       cleanup: () => {},
     };
 
-    // Reviewed for claude, started for claude+cursor: the displayed commands no longer match.
     state.platforms = ["claude", "cursor"];
 
     await expect(runTuiAction(state, "install", createLogger(), { prepared })).rejects.toThrow(/Settings changed/u);
@@ -698,7 +665,6 @@ describe("tui remote sources", () => {
       cleanup: () => {},
     };
 
-    // Extension commands were omitted from the review; turning them back on must invalidate it.
     state.presetInstallExtensions = true;
 
     await expect(runTuiAction(state, "presetInstall", createLogger(), { prepared })).rejects.toThrow(
@@ -716,7 +682,6 @@ describe("tui remote sources", () => {
     state.customSource = url;
     state.platforms = ["claude"];
 
-    // A preset-install review never consents to a base install, whatever its fingerprint says.
     const prepared = {
       action: "presetInstall" as const,
       fingerprint: reviewFingerprint(state, "install"),
@@ -746,7 +711,6 @@ describe("tui remote sources", () => {
     state.presetSourceMode = "custom";
     state.customPresetSource = url;
 
-    // Fail closed: nothing has shown the user what this would run.
     await expect(runTuiAction(state, "presetInstall", createLogger())).rejects.toThrow(/review screen/u);
     expect(calls).toHaveLength(0);
   });

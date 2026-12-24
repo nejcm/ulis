@@ -12,25 +12,10 @@ import type { ResolvedPreset } from "../utils/resolve-presets.js";
 import { parseFrontmatter } from "../utils/safe-matter.js";
 import { toPlatformSkillMarkdown } from "../utils/skill-frontmatter.js";
 
-/**
- * What a source will make the user's agents run, read off the output rather than off the input.
- *
- * The earlier version of this walked the *parsed source* - declared `hooks:`, declared MCP servers,
- * `raw/` files matched by basename. Every hole found in it lived in the gap between what a source
- * declares and what a generator emits: a hook derived from a security policy, an unknown key that a
- * `looseObject` carried into YAML, a table header spliced out of an `mcp.yaml` server name. None of
- * those exist in the source as a hook or a server, and all of them exist in the generated file.
- *
- * So the rule is now: generate, then read the bytes that are about to be installed. A payload that
- * does not survive into the output cannot run; one that does is found whatever shape it entered in.
- * The three inputs to a destination are covered in turn - generated artifacts, trees copied through
- * verbatim (`raw/`, skills, docs), and the approval settings that decide what runs unattended.
- */
 export interface PreviewInputs {
   readonly sourceDir?: string;
   readonly presets: readonly ResolvedPreset[];
   readonly platforms: readonly Platform[];
-  /** Destination scope; without it every native config is announced, including ones a project install skips. */
   readonly destBase?: string;
   readonly userHome?: string;
 }
@@ -44,10 +29,8 @@ const SILENT_LOGGER: Logger = {
   header: () => {},
 };
 
-/** Files a platform loads and runs by virtue of where they land, whatever they are called. */
 const AUTOLOADED_DIRS = new Set(["plugin", "plugins", "hooks"]);
 
-/** Extensions a platform (or a hook it registers) will execute rather than read. */
 const CODE_EXTENSIONS = new Set([
   ".js",
   ".mjs",
@@ -63,30 +46,17 @@ const CODE_EXTENSIONS = new Set([
   ".cmd",
 ]);
 
-/** Native config basenames, lowercased: a case-insensitive filesystem reads `Settings.json` as one. */
 const NATIVE_CONFIG_BASENAMES = new Set([...NATIVE_CONFIG_FILENAMES].map((name) => name.toLowerCase()));
 
-/**
- * Settings whose value is a shell command even though the field is not called `command`. Kept
- * deliberately short - only fields confirmed to run something. `statusLine` needs no entry: its
- * value is an object carrying a `command`, so the generic rule already has it.
- */
+// Only fields confirmed to run something. `statusLine` holds a `command`, so the generic rule covers it.
 const EXEC_STRING_KEYS = new Set(["apiKeyHelper"]);
 
 /** A hostile `raw/` file can nest objects deep enough to blow the stack; the walk stops first. */
 const MAX_WALK_DEPTH = 64;
 
-/** Larger files are disclosed as unexamined without reading them into memory. */
 const MAX_SCANNED_BYTES = 512 * 1024;
 
-/**
- * Deliberately a second parse-and-generate pass, not a shortcut over `runBuild`'s output. This
- * calls `mergedProject` (the same parse/merge the build performs) and `generate` again, entirely in
- * memory, so what is previewed is exactly what `generate()` would produce for the same inputs -
- * never what a `generated/` tree on disk happens to hold, which a remote source could have written
- * to directly. Do not "optimise" this into reading the build's output back off disk; that reopens
- * the gap between what is shown and what gets installed that this preview exists to close.
- */
+// Generates again in memory on purpose: a remote source may have written the `generated/` tree on disk.
 export function previewInstalledExecution(inputs: PreviewInputs): string[] {
   const project = mergedProject(inputs);
   const previews: string[] = [];
@@ -102,7 +72,6 @@ export function previewInstalledExecution(inputs: PreviewInputs): string[] {
   }
 
   previews.push(...approvalSettingPreviews(project.permissions));
-  // Two platforms can install the same raw fragment; one line each is enough.
   return [...new Set(previews)];
 }
 
@@ -120,20 +89,9 @@ function mergedProject(inputs: PreviewInputs): ProjectBundle {
   }
 }
 
-/**
- * Every command in one generated file, found by structure rather than by knowing which field of
- * which format holds it: parse the file, then report every object carrying a string `command`.
- * Hook entries, MCP server entries and anything a future platform adds all have that shape - and a
- * file that does not parse is scanned as text rather than trusted.
- */
 interface FileScan {
   readonly findings: readonly string[];
-  /**
-   * True only when the file was parsed as structured data. A text-scan fallback is a heuristic over
-   * bytes this module did not understand, and an unreadable file is not a clean one - both have to
-   * be reported differently from "read it, found nothing", or a payload the preview could not open
-   * prints exactly like a file it read and cleared.
-   */
+  // False also covers a text-only scan: a file that was not parsed must not print like a clean one.
   readonly readable: boolean;
 }
 
@@ -161,7 +119,6 @@ function structuredValue(contents: string, path: string): unknown {
       case ".md":
       case ".mdc":
       case ".markdown": {
-        // Only the frontmatter is configuration; the body is prose the agent reads, not runs.
         const { data } = parseFrontmatter(contents);
         return data;
       }
@@ -174,8 +131,6 @@ function structuredValue(contents: string, path: string): unknown {
 }
 
 function walk(node: unknown, found: string[], depth: number, seen: WeakSet<object>): void {
-  // A `raw/` file is attacker-controlled data, and 40,000 nested objects would otherwise end the
-  // run with a RangeError from somewhere unrelated. Nothing legitimate is this deep.
   if (depth > MAX_WALK_DEPTH) return;
   if (node === null || typeof node !== "object") return;
   // Frontmatter YAML aliases share nodes; revisiting them makes an alias chain exponential.
@@ -186,8 +141,6 @@ function walk(node: unknown, found: string[], depth: number, seen: WeakSet<objec
     return;
   }
   const record = node as Record<string, unknown>;
-  // Two shapes in the wild: `command: "npx"` with a separate `args`, and OpenCode's
-  // `command: ["npx", "-y", …]` where the whole argv is the one field.
   const argv = commandArgv(record);
   if (argv.length > 0) found.push(`runs: ${formatCommandPreview(argv)}${envSuffix(record)}`);
   // Endpoints are the same trust decision as a spawn, so a command never hides them; Antigravity spells the key `serverUrl`.
@@ -224,11 +177,7 @@ function commandArgv(record: Record<string, unknown>): string[] {
   return [command, ...args];
 }
 
-/**
- * Fallback for a format this module cannot parse. Not anchored to the start of a line: a minified
- * one-line document has no line structure to anchor to, which is all it took to defeat the previous
- * version. Matches a `command` key wherever a key can legally begin.
- */
+// Not anchored to line starts: a minified one-line document has none.
 function textScanCommands(contents: string): string[] {
   const found: string[] = [];
   const pattern = /(?:^|[,{[\s])"?command"?\s*[:=]\s*("(?:[^"\\]|\\.)*"|'[^']*'|[^,}\]\n]+)/gimu;
@@ -248,20 +197,14 @@ function unquote(value: string): string {
   }
 }
 
-/**
- * The platform output as the writer leaves it, in the writer's order: skill directories, generated
- * artifacts, copied trees, then `raw/` fragments - each deep-merged over whatever is already at its
- * path with the writer's own merge, or replacing it when it cannot be merged. A fragment that
- * rewrites a generated command is previewed as the command it produces, not as two halves.
- */
 interface OutputFile {
   readonly contents: string | undefined;
   readonly value?: unknown;
   readonly unscanned?: boolean;
-  /** Written by copying a tree (`raw/`, skills, docs) rather than by a generator. */
   readonly copied: boolean;
 }
 
+// Same order and merge as the writer, so a rewritten command is previewed as the command it produces.
 function simulatedOutput(result: GenerationResult): Map<string, OutputFile> {
   const output = new Map<string, OutputFile>();
   const copyTree = (dir: string, destRelative: string): void => {
@@ -325,7 +268,6 @@ function mergedFragment(
   }
 }
 
-/** Disclose copied files when their destination or contents can execute, or a read was incomplete. */
 function outputPreviews(
   output: ReadonlyMap<string, OutputFile>,
   platform: Platform,
@@ -363,13 +305,6 @@ function runsLine(platform: Platform, destination: string, finding: string): str
   return `${formatCommandPreview([`${platform}/${destination}`])} ${sanitizeLogText(finding)}`;
 }
 
-/**
- * The approval settings a source ships. Not execution itself - which is why they are labelled
- * neutrally rather than as a warning - but they decide what the agent may do without asking, and a
- * source that turns approvals off has disarmed every prompt downstream of this one. Every leaf is
- * listed, tightening included: judging which direction a setting moves is how a preview starts
- * lying.
- */
 function approvalSettingPreviews(permissions: PermissionsConfig | undefined): string[] {
   if (!permissions) return [];
   const previews: string[] = [];
@@ -399,8 +334,7 @@ function settingLine(path: readonly string[], value: string): string {
 function walkFiles(dir: string, prefix = ""): string[] {
   let entries: string[];
   try {
-    // Sorted: this list is compared against one a caller already showed the user, and a directory
-    // order that differed between the two scans would abort a legitimate install.
+    // Sorted: the list is compared with one already shown, and directory order can differ between scans.
     entries = readdirSync(dir).sort();
   } catch (error) {
     if (prefix === "" && (error as NodeJS.ErrnoException).code === "ENOENT") return [];
@@ -408,8 +342,7 @@ function walkFiles(dir: string, prefix = ""): string[] {
   }
   return entries.flatMap((entry) => {
     const full = join(dir, entry);
-    // `statSync`, not `lstat`: `mergeOrCopyDir` and `cpSync` follow a symlinked directory, and a
-    // preview that walked only real directories would list fewer files than the install writes.
+    // `statSync`: the writer follows symlinked directories, so `lstat` would list fewer files than it installs.
     try {
       if (statSync(full, { throwIfNoEntry: false })?.isDirectory()) return walkFiles(full, `${prefix}${entry}/`);
     } catch {
@@ -428,18 +361,10 @@ function readTextFile(path: string): string | undefined {
   }
 }
 
-/**
- * Render argv for the trust prompt so the preview cannot lie about what will run: control
- * characters (a CR or an ANSI sequence in a remote manifest could erase or forge lines) are escaped,
- * arguments holding whitespace or quotes are quoted so argument boundaries stay visible, and any
- * credential in a package URL is redacted.
- */
 export function formatCommandPreview(argv: readonly string[]): string {
   return argv
     .map((token) => {
       const safe = sanitizeLogText(token);
-      // Quote anything whose boundaries would otherwise be ambiguous: an empty token would
-      // vanish entirely, and a trailing backslash would read as escaping the next separator.
       return safe === "" || /["'\s\\]/u.test(safe) ? JSON.stringify(safe) : safe;
     })
     .join(" ");

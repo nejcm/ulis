@@ -48,7 +48,6 @@ describe.skipIf(process.platform === "win32" || !npm)("release script", () => {
     return out;
   }
   const commit = (message: string) => git("commit", "--allow-empty", "-m", message);
-  /** Pushes, then releases from a fresh clone like a CI run does. */
   function pushAndRelease(message?: string) {
     if (message) commit(message);
     git("push");

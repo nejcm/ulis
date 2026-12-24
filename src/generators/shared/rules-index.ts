@@ -5,31 +5,11 @@ import { sanitizeInstructionText } from "../../utils/policy-comments.js";
 import type { FileArtifact } from "../types.js";
 
 export interface RulesIndexOptions {
-  /**
-   * Relative path prefix for rule artifact paths, e.g. `"rules"` or `".forge/rules"`.
-   * Rule files are written as `<artifactPrefix>/<rule.filename>`.
-   */
   artifactPrefix: string;
-  /**
-   * Relative path for the index injection file, e.g. `"AGENTS.md"`.
-   */
   indexPath: string;
-  /**
-   * Optional path prefix used when rendering rule references in the injected index,
-   * e.g. `"~/.codex/rules"`.
-   * Defaults to `artifactPrefix` when omitted.
-   */
   referencePrefix?: string;
 }
 
-/**
- * For platforms that don't support a native rules directory, this helper:
- * 1. Emits each enabled rule file as a `FileArtifact`.
- * 2. Returns an `appendAfterRaw` entry that injects a "## Rules" index into the
- *    platform's main instructions file after raw-dir merges complete.
- *
- * Returns `null` when `enabledRules` is empty (caller should skip the push).
- */
 export function buildRulesIndex(
   enabledRules: readonly ParsedRule[],
   opts: RulesIndexOptions,

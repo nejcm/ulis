@@ -7,10 +7,10 @@ import { fileExists, readFile } from "../utils/fs.js";
 import { ParseError, parseMarkdownFrontmatter } from "./_shared.js";
 
 export interface ParsedSkill {
-  name: string; // directory name
-  dir: string; // absolute path to skill directory
+  name: string;
+  dir: string;
   frontmatter: SkillFrontmatter;
-  body: string; // SKILL.md content after frontmatter
+  body: string;
   origin?: DiagnosticOrigin;
 }
 
@@ -24,19 +24,16 @@ export type SkillPlatform =
   | "hermes"
   | "devin";
 
-/** Filter skills that are not explicitly disabled for the given platform. */
 export function enabledSkillsFor(skills: readonly ParsedSkill[], platform: SkillPlatform): readonly ParsedSkill[] {
   return skills.filter((s) => s.frontmatter?.platforms?.[platform]?.enabled !== false);
 }
 
-/** Internal: collects all skill parse results without throwing. Used by parseProject. */
 export function collectSkills(
   skillsDir: string,
   opts: { readonly sourceDir?: string; readonly source?: string } = {},
 ): { items: readonly ParsedSkill[]; errors: readonly ParseError[] } {
   if (!fileExists(skillsDir)) return { items: [], errors: [] };
-  // Byte-wise sort: parse order becomes output order, and Bun's readdirSync returns raw dirent
-  // order, which varies by filesystem and checkout. See readMarkdownDir in ./_shared.ts.
+  // Byte-wise sort: parse order becomes output order, and raw order varies by machine.
   const entries = readdirSync(skillsDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -95,9 +92,6 @@ function frontmatterContent(raw: string): string | undefined {
   return raw.slice(firstNewline + 1, end);
 }
 
-/**
- * Parse and validate all skill directories containing `SKILL.md`.
- */
 export function parseSkills(skillsDir: string): readonly ParsedSkill[] {
   const { items, errors } = collectSkills(skillsDir);
   if (errors.length > 0) throw errors[0] as ParseError;

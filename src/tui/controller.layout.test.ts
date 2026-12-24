@@ -1,5 +1,3 @@
-// TuiController rendering: viewport sizing, pane layout, and remote-command review consent gating
-// (the scroll/PageDown coverage tracking that guards Start on installReview/presetInstallReview).
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { cleanupTempRoots } from "../test-utils/fs.js";
@@ -400,8 +398,6 @@ describe("TUI layout", () => {
     expect(frame).toContain("@ github.com/acme/remote");
     expect(frame).toContain(`> ${label}`);
 
-    // Nothing recognised as executable still means an unreviewed tree lands in the destination,
-    // so the first Enter must acknowledge the gate rather than start the install.
     await harness.press("RETURN");
     await Bun.sleep(0);
     expect(runs).toBe(0);
@@ -418,8 +414,6 @@ describe("TUI layout", () => {
   });
 
   it("keeps remote-command coverage across a review height change", async () => {
-    // Rows wrap by width alone, so a height-only resize does not invalidate the record of which
-    // lines were painted - what was seen was seen. Only width is part of the consent signature.
     let runs = 0;
     const harness = await createHarness(50, 20, {
       runAction: async () => {

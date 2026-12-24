@@ -21,7 +21,7 @@ describe("parseAgents", () => {
     if (typeof tools === "string") throw new Error("expected tools object");
     expect(tools.read).toBe(true);
     expect(tools.edit).toBe(true);
-    expect(tools.bash).toBe(false); // default
+    expect(tools.bash).toBe(false);
     expect(worker.frontmatter.tags).toEqual(["core"]);
     expect(worker.body).toContain("You are a minimal worker agent");
   });
@@ -46,7 +46,6 @@ describe("parseAgents", () => {
   });
 
   it("ignores README.md in agents directory", () => {
-    // The fixture dir has no README, but verify the filter logic by checking count
     const agents = parseAgents(fixturesDir);
     expect(agents.every((a) => a.name.toLowerCase() !== "readme")).toBe(true);
   });

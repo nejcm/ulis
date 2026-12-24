@@ -1,10 +1,3 @@
-/**
- * Generates JSON Schema files from the ULIS Zod schemas.
- * Output: dist/schemas/{entity}.schema.json (bundled in CLI tarball) and
- * schemas/{entity}.schema.json (package root; stable `$schema` path via exports).
- *
- * Usage: bun run gen:schemas
- */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -23,7 +16,6 @@ import {
 
 const repoRoot = resolve(join(import.meta.dirname, "../.."));
 const outDir = join(repoRoot, "dist", "schemas");
-/** Published alongside `dist/` so `$schema` can use `./node_modules/@nejcm/ulis/schemas/*.schema.json`. */
 const publishSchemasDir = join(repoRoot, "schemas");
 mkdirSync(outDir, { recursive: true });
 mkdirSync(publishSchemasDir, { recursive: true });

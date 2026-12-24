@@ -25,9 +25,6 @@ export interface InitOptions {
 
 const SUBDIRS = ["agents", "skills", "commands", "raw", "rules"] as const;
 
-/**
- * Scaffold a new `.ulis` source tree in project or global mode.
- */
 export async function initCmd(options: InitOptions = {}): Promise<void> {
   const logger = options.logger ?? log;
   const cwd = process.cwd();
@@ -50,7 +47,6 @@ export async function initCmd(options: InitOptions = {}): Promise<void> {
   mkdirSync(targetDir, { recursive: true });
   for (const sub of SUBDIRS) {
     mkdirSync(join(targetDir, sub), { recursive: true });
-    // Keep empty folders in git for project mode
     if (!options.global) {
       writeFileSync(join(targetDir, sub, ".gitkeep"), "");
     }

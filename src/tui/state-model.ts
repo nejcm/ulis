@@ -1,10 +1,3 @@
-/**
- * The TUI data model: screen/flow/action types, {@link TuiState} itself, plan-item data,
- * {@link createInitialState}, and {@link formatActionTitle} (kept beside the action types it
- * formats, per the code-splitting plan). {@link createInitialState} resets key-dispatch
- * duplicate-key tracking via `./key-codes.js` so a fresh state never inherits a stale window;
- * everything else here is inert data with no key handling or selection logic of its own.
- */
 import { PLATFORMS, type Platform } from "../platforms.js";
 import type { PresetListEntry } from "../presets.js";
 import type { ResolvedPreset } from "../utils/resolve-presets.js";
@@ -38,7 +31,6 @@ export interface PlannedSource {
   readonly destinationMode: DestinationMode;
   readonly sourceExists: boolean;
   readonly globalInstall?: boolean;
-  /** True when `sourceDir` is a git URL to clone rather than a path on disk. */
   readonly remote: boolean;
 }
 
@@ -66,9 +58,7 @@ export interface TuiState {
   destinationMode: DestinationMode;
   customSource: string;
   customPresetSource: string;
-  /** Commands a remote source will execute, shown on the review screen as the consent boundary. */
   remoteCommands: readonly string[];
-  /** Redacted URL the remoteCommands came from. Empty when the run is purely local. */
   remoteCommandSource: string;
   recentCustomSources: string[];
   textInput: string;
@@ -89,30 +79,15 @@ export interface TuiState {
   pendingAction?: Exclude<TuiAction, "init">;
 }
 
-/**
- * Row of "Start preset install" on the preset install review screen. Entering the screen lands
- * here rather than on the first toggle, so a confirming Enter never flips an option instead.
- */
+// The screen opens on this row, not on a toggle, so a confirming Enter never flips an option.
 export const PRESET_INSTALL_REVIEW_START_ROW = 3;
 
-/** Last row of the preset install review screen ("Back to presets"), and so the cursor's bound. */
 export const PRESET_INSTALL_REVIEW_BACK_ROW = PRESET_INSTALL_REVIEW_START_ROW + 1;
 
-/**
- * A clone made for the review screen and reused by the install that follows, so the commands the
- * user consented to are the commands that run.
- */
 export interface PreparedRemoteInstall {
-  /** The action this review was generated for; it may not be consumed by any other. */
   readonly action: "install" | "presetInstall";
-  /** {@link reviewFingerprint} of the settings the commands were displayed for. */
   readonly fingerprint: string;
-  /** Local path of the cloned base source, when the source itself was remote. */
   readonly sourceDir?: string;
-  /**
-   * The exact command list the review screen displayed. Handed to the installer, which re-plans
-   * from the real install options and refuses to run anything that does not match.
-   */
   readonly commands: readonly string[];
   readonly presets: readonly ResolvedPreset[];
   readonly cleanup: () => void;
@@ -147,11 +122,9 @@ export type PlanItemId =
 export interface PlanItem {
   readonly id: PlanItemId;
   readonly label: string;
-  /** Render a blank row after this item. Replaces the positional BREAKS arrays. */
   readonly breakAfter?: true;
 }
 
-/** Forces exhaustive handling of {@link PlanItemId}: a new id that nobody handled fails the build. */
 export function assertNeverPlanItemId(id: never): never {
   throw new Error(`Unhandled plan item id: ${id as string}`);
 }

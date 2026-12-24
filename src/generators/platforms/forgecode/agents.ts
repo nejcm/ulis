@@ -12,7 +12,6 @@ export function buildForgecodeAgentArtifact(agent: ParsedAgent): FileArtifact {
   const fm = agent.frontmatter;
   const forgePlatform = fm.platforms?.forgecode;
 
-  // Destructure fields with special merge/derive logic; everything else passes through.
   const {
     enabled: _enabled,
     model: _model,

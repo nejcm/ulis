@@ -1,5 +1,3 @@
-// TuiController input handling: keyboard navigation/quit, mouse clicks and wheel scrolling, and
-// the custom-source text editor (clipboard paste, preset loading from a submitted directory).
 import { afterEach, describe, expect, it } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -114,7 +112,6 @@ describe("TUI mouse control", () => {
 describe("TUI text input", () => {
   it("edits the custom source path and pastes clipboard text", async () => {
     const harness = await createHarness(100, 30, { readClipboard: () => "/pasted/path" });
-    // Start -> "Use custom source" is the third option.
     await harness.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
     expect(harness.controller.state.screen).toBe("customSource");
 

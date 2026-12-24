@@ -1,5 +1,3 @@
-// Inlined so templates survive bundling without asset copying.
-
 const CONFIG_TEMPLATE = `# yaml-language-server: $schema={{schemaBase}}/config.schema.json
 
 version: 1
@@ -150,5 +148,4 @@ export function renderRuleCodeStyle(_context: ScaffoldContext): string {
   return RULE_CODE_STYLE_TEMPLATE;
 }
 
-/** Default schema base URL when project-level templates reference local schemas. */
 export const DEFAULT_SCHEMA_BASE = "./node_modules/@nejcm/ulis/schemas";

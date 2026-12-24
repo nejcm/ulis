@@ -28,7 +28,6 @@ const mcp: McpConfig = {
       type: "local",
       command: "bun",
       args: ["run", "u.ts"],
-      // targets omitted → applies to every platform
     },
     disabled: {
       type: "local",

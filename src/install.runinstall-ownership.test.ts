@@ -22,8 +22,7 @@ afterEach(() => {
   cleanupInstallTempRoots();
 });
 
-// Fails the copy of one generated file. Listings are sorted so the agent copy order, and with it what
-// the failed run did and did not reach, follows the file names.
+// Relies on sorted listings: the copy order decides what the failed run reached.
 async function installFailingAt(failingSuffix: string, options: Parameters<typeof runInstall>[0]): Promise<void> {
   const realOpenSync = fs.openSync;
   const realReaddirSync = fs.readdirSync;
@@ -68,8 +67,6 @@ function opencodeInstall(root: string) {
   };
 }
 
-// runInstall: ownership-manifest lifecycle for managed agents/skills across platforms - adoption,
-// validation, type-conflict aborts, path safety, case-rename handling, and pruning.
 describe("runInstall", () => {
   it.each([...PLATFORMS])("warns once when replacing a %s skill no previous install recorded", async (platform) => {
     const root = createTempRoot();
@@ -482,8 +479,6 @@ describe("runInstall", () => {
         skills: [],
         rootEntries: expect.any(Array),
       });
-      // Never copied, so never claimed: a manifest that lists a file the install did not put there
-      // is a false ownership record even when nothing acts on it.
       expect(manifest.rootEntries).not.toContain(".ulis-manifest.json");
     }
     expect(copiedEntries).not.toContain(".ulis-manifest.json");

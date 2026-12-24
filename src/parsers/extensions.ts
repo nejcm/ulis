@@ -13,10 +13,6 @@ const EXTENSION_CONFIG_KEYS = [
   "devin",
 ] as const;
 
-/**
- * Load and validate the extensions config (yaml or json) from `sourceDir`.
- * Missing file or an empty YAML document validates as an empty config.
- */
 export function loadExtensions(sourceDir: string, diagnostic?: ConfigDiagnosticOptions): ExtensionsConfig {
   return loadValidatedConfigFile({
     dir: sourceDir,
@@ -27,16 +23,6 @@ export function loadExtensions(sourceDir: string, diagnostic?: ConfigDiagnosticO
   });
 }
 
-/**
- * Merge a single platform's extension list across layers by identity (`key ??
- * name`): a later layer's entry with the same identity replaces an earlier
- * one outright (args included), so presets can contribute reusable installs
- * without hiding project-local extensions, and the base finally has a way to
- * override a preset's entry instead of just adding to it. Position is first
- * occurrence, matching `deduplicateByName` in merge-projects.ts. Repeats
- * within one layer collapse the same way. There is deliberately no removal
- * mechanism: a base can replace a preset's entry but cannot delete it.
- */
 function mergeExtensionList(lists: readonly (readonly Extension[])[]): Extension[] {
   const seen = new Map<string, Extension>();
   for (const list of lists) {
@@ -47,9 +33,6 @@ function mergeExtensionList(lists: readonly (readonly Extension[])[]): Extension
   return [...seen.values()];
 }
 
-/**
- * Merge extensions configs in install order (base last wins conflicts).
- */
 export function mergeExtensionsConfigs(configs: readonly ExtensionsConfig[]): ExtensionsConfig {
   const merged: ExtensionsConfig = {};
 

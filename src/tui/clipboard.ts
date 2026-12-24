@@ -30,7 +30,6 @@ export function readClipboardText(): string {
   return "";
 }
 
-/** Returns whether a system clipboard tool accepted the text. */
 export function writeClipboardText(text: string): boolean {
   for (const command of clipboardWriteCommands(runtimeDependencies.platform)) {
     // stdout/stderr ignored: wl-copy and xclip fork a server that would hold a pipe open.

@@ -32,9 +32,7 @@ jobs:
       - name: Check formatting
         run: bun run format:check
 
-      # Build before the test step: src/tui/launcher.test.ts asserts that
-      # dist/cli.js never pulls in OpenTUI, and it fails when the bundle is
-      # missing under CI.
+      # Before the tests: src/tui/launcher.test.ts checks dist/cli.js and fails in CI when it is missing.
       - name: Build
         run: bun run build
 

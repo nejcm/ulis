@@ -16,8 +16,6 @@ describe("assertShellSafeArgv", () => {
     ).not.toThrow();
   });
 
-  // The reason this guard exists: with `shell: true` Node concatenates argv instead of escaping it,
-  // so cmd.exe reads the `&` as a separator and runs a second command the preview never showed.
   it.each([
     ["command separator", "pkg & calc"],
     ["pipe", "pkg | calc"],
@@ -29,8 +27,6 @@ describe("assertShellSafeArgv", () => {
     expect(() => assertShellSafeArgv(["npx", token])).toThrow(/shell metacharacters/u);
   });
 
-  // A spaced token is not a metacharacter but breaks the same promise: shell:true concatenates argv,
-  // so it arrives as two arguments while the preview showed one quoted token.
   it("refuses an argument containing a space", () => {
     expect(() => assertShellSafeArgv(["npx", "--flag=a b"])).toThrow(/metacharacters or spaces/u);
   });
@@ -38,8 +34,6 @@ describe("assertShellSafeArgv", () => {
   it("does not echo raw control characters back into the error message", () => {
     const CR = String.fromCharCode(13);
     const ESC = String.fromCharCode(27);
-    // The offending token is named in the error, so it has to be sanitized on the way out —
-    // otherwise refusing the command would itself hand the attacker the terminal.
     let message = "";
     try {
       assertShellSafeArgv(["npx", `pkg${CR}${ESC}[2K`]);

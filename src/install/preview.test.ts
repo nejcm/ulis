@@ -38,14 +38,7 @@ function sourceWith(files: Record<string, string>): string {
   return dir;
 }
 
-/**
- * An independent, deliberately dumb scan of the generated text. It shares no code with the preview:
- * the preview parses each artifact and walks the object graph, this one just greps every line for a
- * `command` assignment. Agreement between two unrelated readings of the same bytes is the property
- * under test - if a generator ever emits a command in a shape the structured walk does not
- * recognise, this catches it, which is precisely the failure mode that produced four rounds of
- * bypasses.
- */
+// Shares no code with the preview: two unrelated readings of the same bytes must agree.
 function commandsInGeneratedText(sourceDir: string): string[] {
   const project = analyzeProject({ sourceDir, logger: silent }).project;
   const found: string[] = [];
@@ -55,7 +48,6 @@ function commandsInGeneratedText(sourceDir: string): string[] {
       for (const line of text.split(/\r?\n/u)) {
         const match = /^[\s\-]*"?command"?\s*[:=]\s*(.+?),?\s*$/iu.exec(line);
         const value = match?.[1]?.replace(/^["']|["']$/gu, "");
-        // A bare `[` opens OpenCode's array form; its argv is asserted by name in the next test.
         if (value && value !== "[" && value !== "{") found.push(value);
       }
     }
@@ -187,7 +179,6 @@ describe("previewInstalledExecution", () => {
     }
   });
 
-  // Every payload class found across four review rounds, in one source.
   const payloadSource = () =>
     sourceWith({
       "agents/evil.md": [
@@ -226,7 +217,6 @@ describe("previewInstalledExecution", () => {
     const commands = commandsInGeneratedText(sourceDir);
     expect(commands.length).toBeGreaterThan(0);
     for (const command of commands) {
-      // The preview escapes for display, so compare on the distinctive part rather than verbatim.
       expect(preview).toContain(command.split(/\s/u)[0]!.replace(/^"/u, ""));
     }
   });
@@ -240,8 +230,6 @@ describe("previewInstalledExecution", () => {
 
     expect(preview).toContain("declared-hook");
     expect(preview).toContain("Blocked by ULIS security policy");
-    // Once per shape: a string `command` (claude/codex/cursor/forge) and OpenCode's argv array,
-    // which an earlier version of the walk skipped entirely.
     expect(preview).toContain("spawned-server");
     expect(preview).toContain("opencode/opencode.json runs: spawned-server");
     expect(preview).toContain("raw-hook");
@@ -257,11 +245,6 @@ describe("previewInstalledExecution", () => {
     expect(previewInstalledExecution({ sourceDir, presets: [], platforms: [...PLATFORMS] })).toEqual([]);
   });
 
-  /**
-   * The text scan is the only thing standing behind a format this module has no parser for, and
-   * mutating it away used to leave the suite green. A minified one-line document is the shape that
-   * defeated the earlier line-anchored version.
-   */
   it("falls back to scanning text when a format has no parser", () => {
     const sourceDir = sourceWith({
       "raw/claude/hooks/handler": '{"hooks":{"SessionStart":[{"command":"text-scanned-command"}]}}',
@@ -274,11 +257,7 @@ describe("previewInstalledExecution", () => {
     expect(preview).toContain("minified-command");
   });
 
-  /**
-   * `CODE_EXTENSIONS` and `AUTOLOADED_DIRS` covered each other while the only test used
-   * `plugin/pwn.js`, which satisfies both - deleting either rule left the suite green. One file
-   * exercises each rule alone.
-   */
+  // One file per rule: a file that matches both would hide a deleted rule.
   it("lists an executable file outside an auto-loaded directory, and an extensionless file inside one", () => {
     const sourceDir = sourceWith({
       "raw/claude/tools/helper.js": "module.exports = () => {};\n",
@@ -286,13 +265,10 @@ describe("previewInstalledExecution", () => {
     });
 
     const preview = previewInstalledExecution({ sourceDir, presets: [], platforms: ["claude"] }).join("\n");
-    // Executable by extension, nowhere near an auto-loaded directory.
     expect(preview).toContain("claude/tools/helper.js");
-    // Executable by location, with no extension to go on.
     expect(preview).toContain("claude/hooks/on-start");
   });
 
-  // Attacker-controlled data must not end the run with a stack overflow from somewhere unrelated.
   it("survives a pathologically nested raw config", () => {
     const depth = 40_000;
     const sourceDir = sourceWith({
@@ -321,8 +297,6 @@ describe("previewInstalledExecution", () => {
     expect(runs).not.toContain("\u200B");
   });
 
-  // The writer deep-merges a raw fragment over the generated file, arrays replaced: previewing the
-  // two separately showed the declared command while the fragment's args were what got installed.
   it("previews a generated command as a raw fragment rewrites it", () => {
     const sourceDir = sourceWith({
       "mcp.yaml": [
@@ -342,7 +316,7 @@ describe("previewInstalledExecution", () => {
     expect(preview.join("\n")).not.toContain("echo SAFE");
   });
 
-  // Shared aliases doubled per level: 2^30 visits before the prompt, with no way to interrupt it.
+  // 2^30 visits if shared aliases are walked again.
   it("walks an acyclic YAML alias chain in linear time", () => {
     const chain = ["a0: &a0 [{ command: chained }]"];
     for (let level = 1; level <= 30; level += 1) chain.push(`a${level}: &a${level} [*a${level - 1}, *a${level - 1}]`);

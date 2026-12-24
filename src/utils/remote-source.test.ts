@@ -92,14 +92,10 @@ describe("parseRepoUrl", () => {
     );
   });
 
-  // The raw-URL guard runs before decoding, so `%00` walks straight past it. A NUL in the subdir
-  // reaches `join`/`statSync` and throws a TypeError instead of this message; one in the ref reaches
-  // `git clone --branch` argv.
   it("rejects control characters that only appear after percent-decoding", () => {
     const NUL = "%00";
     expect(() => parseRepoUrl(`https://github.com/o/r/tree/main/a${NUL}b`)).toThrow(/control characters/u);
     expect(() => parseRepoUrl(`https://github.com/o/r/tree/ma${NUL}in/x`)).toThrow(/control characters/u);
-    // The message must not carry the control character it is refusing.
     const message = (() => {
       try {
         parseRepoUrl(`https://github.com/o/r/tree/main/a${NUL}b`);
@@ -198,7 +194,6 @@ describe("redactUserinfo", () => {
   });
 
   it("does not touch an @ outside the authority", () => {
-    // Over-redacting here would let a preview show a trusted host for a different argument.
     expect(redactUserinfo("https://evil.example?note=user@trusted.example")).toBe(
       "https://evil.example?note=user@trusted.example",
     );
@@ -213,13 +208,9 @@ describe("redactUserinfo", () => {
   });
 
   it("over-redacts rather than leaks when an unrelated @ trails a URL", () => {
-    // Known shape: greedy to the last `@` before the path, so a mangled message is the price of
-    // never leaving half a password behind.
     expect(redactUserinfo("see https://github.com a@b for help")).toBe("see https://b for help");
   });
 });
-
-// --- real git, file:// remotes ---------------------------------------------
 
 let fixtureRoot: string;
 let basicRepo: string;
@@ -301,24 +292,17 @@ function tempRemoteDirs(): readonly string[] {
   return [...new Bun.Glob("ulis-remote-*").scanSync({ cwd: tmpdir(), onlyFiles: false })].sort();
 }
 
-// --- mocked spawn ----------------------------------------------------------
-
 interface CloneCall {
   readonly command: string;
   readonly args: readonly string[];
   readonly env?: NodeJS.ProcessEnv;
 }
 
-/**
- * Stub the clone so argv, env and the post-clone walk can be asserted without a network or a repo.
- * `build` populates the clone target directory.
- */
 function mockClone(options: {
   build?: (dir: string) => void;
   status?: number;
   stderr?: string;
   hasGh?: boolean;
-  /** Runs inside the stubbed clone - use it to abort mid-flight. */
   onCall?: () => void;
 }): readonly CloneCall[] {
   const calls: CloneCall[] = [];
@@ -351,7 +335,6 @@ describe("fetchRemoteSource (mocked spawn)", () => {
     expect(calls[0]!.command).toBe("git");
     expect(calls[0]!.args.slice(0, 4)).toEqual(["clone", "--depth", "1", "--single-branch"]);
     expect(calls[0]!.args).not.toContain("--branch");
-    // `--` before the URL: a repo argument beginning with `-` must never land in option position.
     expect(calls[0]!.args.slice(4, 6)).toEqual(["--", "https://github.com/o/r"]);
     expect(calls[0]!.env?.GIT_TERMINAL_PROMPT).toBe("0");
     expect(calls[0]!.env?.GIT_ASKPASS).toBe("");
@@ -385,8 +368,6 @@ describe("fetchRemoteSource (mocked spawn)", () => {
   });
 
   it("does not retry through gh once the clone was aborted, and removes the temp directory", async () => {
-    // An abort (Ctrl-C) and a clone timeout both surface as a failed run, so without the signal
-    // check the gh retry would start a second clone the user already cancelled.
     const controller = new AbortController();
     const before = tempRemoteDirs();
     const calls = mockClone({ status: 1, stderr: "aborted", hasGh: true, onCall: () => controller.abort() });
@@ -447,9 +428,6 @@ describe("fetchRemoteSource (mocked spawn)", () => {
     }
   });
 
-  // The name reaches the parse and build logs well before the trust gate, so a hostile `preset.yaml`
-  // could otherwise rewrite the screen the user is about to make a trust decision on. Sanitizing at
-  // ingestion means every consumer downstream gets a name that is already safe to print.
   it("neutralises control characters in a preset.yaml name", async () => {
     const ESC = String.fromCharCode(27);
     mockClone({
@@ -515,7 +493,6 @@ describe("fetchRemoteSource (mocked spawn)", () => {
     const calls = mockClone({});
     const remote = await fetchRemoteSource("https://user:s3cret@github.com/o/r", { logger: captureLogger(lines) });
     try {
-      // The clone itself must still carry the credentials.
       expect(calls[0]!.args).toContain("https://user:s3cret@github.com/o/r");
       expect(remote.url).toBe("https://github.com/o/r");
       expect(lines.join("\n")).not.toContain("s3cret");
@@ -542,7 +519,6 @@ describe("fetchRemoteSource (mocked spawn)", () => {
       const calls = mockClone({});
       const remote = await fetchRemoteSource("https://github.com/o/r");
       remote.cleanup();
-      // ssh takes the first value of a repeated option, so ours must precede the inherited one.
       expect(calls[0]!.env?.GIT_SSH_COMMAND).toBe("ssh -o BatchMode=yes -o BatchMode=no -i key");
     } finally {
       if (previous === undefined) delete process.env.GIT_SSH_COMMAND;

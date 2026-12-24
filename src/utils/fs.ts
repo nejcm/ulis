@@ -33,18 +33,6 @@ export function cleanDir(dirPath: string): void {
   ensureDir(dirPath);
 }
 
-/**
- * If `outDir/AGENTS.md` exists, write alias files (e.g. CLAUDE.md) alongside
- * it that reference AGENTS.md. Existing files at those paths are left
- * untouched so platform-specific overrides win.
- *
- * `content` is required and has no default: it must be whatever the target
- * harness treats as an *include* of AGENTS.md, not prose about it. A plain
- * markdown link is inert — Claude Code loads `@AGENTS.md` and renders
- * `[AGENTS.md](./AGENTS.md)` as text the model has no reason to act on — so a
- * default here would let a new platform ship an alias that silently delivers
- * no instructions at all.
- */
 export function writeAgentsAliases(outDir: string, aliases: readonly string[], content: string): readonly string[] {
   const agentsPath = join(outDir, "AGENTS.md");
   if (!existsSync(agentsPath)) return [];
@@ -58,11 +46,6 @@ export function writeAgentsAliases(outDir: string, aliases: readonly string[], c
   return written;
 }
 
-/**
- * Copy each skill's source directory into `outSkillsDir/<skill.name>`.
- * Used by generators that emit Agent Skills as plain directory copies
- * (OpenCode, Cursor).
- */
 export function copySkillDirs(
   skills: ReadonlyArray<{
     readonly name: string;

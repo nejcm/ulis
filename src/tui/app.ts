@@ -37,21 +37,14 @@ const LOGO_HEADER_HEIGHT = LOGO_HEIGHT + LOGO_SPACING + 2;
 
 export interface TuiAppOptions {
   readonly state: TuiState;
-  /** Runs an effect produced by a key press or click. */
   readonly onEffect: (effect: TuiEffect) => void;
-  /** Called after every state mutation so preferences can be persisted. */
   readonly onStateChanged?: () => void;
-  /** Supplies clipboard text for the explicit Ctrl+V paste path. */
   readonly readClipboard?: () => string;
-  /** Writes text to the system clipboard; returns whether it succeeded. */
   readonly writeClipboard?: (text: string) => boolean;
-  /** Overrides the working directory used in rendered plan paths. */
   readonly cwd?: string;
-  /** Overrides the home directory used in rendered plan paths. */
   readonly userHome?: string;
 }
 
-/** Wraps a live scroll region as the narrow geometry interface `ConsentGate` reads and nudges. */
 function consentScrollRegion(scroll: ScrollBoxRenderable): ConsentScrollRegion {
   return {
     get viewportTop() {
@@ -73,13 +66,6 @@ function consentScrollRegion(scroll: ScrollBoxRenderable): ConsentScrollRegion {
   };
 }
 
-/**
- * Imperative OpenTUI shell for the ULIS TUI.
- *
- * The app owns only presentation and input routing; every state transition goes
- * through the shared handlers in `keys.ts`, so keyboard and mouse cannot drift
- * apart.
- */
 export class TuiApp {
   private readonly renderer: CliRenderer;
   private readonly options: TuiAppOptions;
@@ -113,8 +99,6 @@ export class TuiApp {
       flexDirection: "column",
     });
 
-    // Keep the logo's five rows and the breadcrumbs in separate fixed-height
-    // renderables so wrapping cannot push them into each other.
     this.headerTitle = new TextRenderable(renderer, {
       id: "ulis-header-title",
       content: ULIS_LOGO,
@@ -247,16 +231,11 @@ export class TuiApp {
     this.update();
   }
 
-  /**
-   * Stops every repaint from here on. Shutdown tears the renderer down, and `update` is reached
-   * from key, input and commit paths that do not go through the controller, so `disposed` alone
-   * would leave a window where those still paint into a renderer that is being destroyed.
-   */
+  // Key, input and commit paths reach `update` without the controller, so its `disposed` flag is not enough.
   freeze(): void {
     this.frozen = true;
   }
 
-  /** Rebuilds the visible frame from the current state. */
   update(): void {
     if (this.disposed || this.frozen) return;
 
@@ -285,7 +264,6 @@ export class TuiApp {
     this.renderer.requestRender();
   }
 
-  /** Detaches every renderable this app created. */
   destroy(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -319,7 +297,6 @@ export class TuiApp {
     const key = keyEventToKey(event);
     if (key == null) return;
 
-    // Ctrl+C always exits, including while the path editor holds focus.
     if (key === "ctrl+c") {
       event.preventDefault();
       this.options.onEffect({ type: "exit", code: 0 });
@@ -384,7 +361,6 @@ export class TuiApp {
     this.commit();
   };
 
-  /** Appends clipboard text to the path editor and re-renders. */
   pasteFromClipboard(): void {
     const { state } = this.options;
     const text = this.options.readClipboard?.() ?? "";
@@ -394,7 +370,6 @@ export class TuiApp {
     this.commit();
   }
 
-  /** Click on a copyable text row: copy its text, then select that text in the row. */
   private copyRow(row: TextRenderable, text: string): void {
     const copied = (this.options.writeClipboard?.(text) ?? false) || this.renderer.copyToClipboardOSC52(text);
     this.options.state.notice = copied ? "Command copied to clipboard." : "Could not copy: no clipboard tool found.";
@@ -412,7 +387,6 @@ export class TuiApp {
     this.renderer.requestRender();
   }
 
-  /** Click on a selectable row: move the cursor there, then confirm it. */
   private activateRow(index: number): void {
     const { state } = this.options;
     state.cursor = index;
@@ -472,8 +446,7 @@ export class TuiApp {
     this.body.paddingTop = compact ? 0 : 1;
     this.body.gap = compact ? 0 : 1;
 
-    // Reuse pane boxes while the screen shape is stable so scroll offsets and
-    // focus survive routine re-renders; rebuild whenever the shape changes.
+    // Reused while the screen shape is stable, so scroll offsets and focus survive a re-render.
     const signature = `${view.panes.map((p) => p.id).join("|")}:${split ? "row" : "column"}:${compact}`;
     if (signature !== this.lastPaneSignature) {
       for (const child of this.body.getChildren().slice()) {

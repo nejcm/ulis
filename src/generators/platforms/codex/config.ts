@@ -8,10 +8,7 @@ import { toTomlString } from "./format.js";
 const EXACT_ENV_PLACEHOLDER = /^\$\{(\w+)\}$/;
 const BEARER_ENV_PLACEHOLDER = /^Bearer \$\{(\w+)\}$/;
 
-/**
- * `bearer_token_env_var` for `Authorization: Bearer ${VAR}`, `env_http_headers` for an exact `${VAR}`,
- * `http_headers` for everything else - Codex does not interpolate inside a header value.
- */
+// Codex does not interpolate inside a header value: only a Bearer token or an exact `${VAR}` can name a variable.
 function codexHttpHeaderLines(headers: Record<string, string> | undefined): string[] {
   if (!headers || Object.keys(headers).length === 0) return [];
 

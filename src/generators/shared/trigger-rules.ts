@@ -16,7 +16,6 @@ function ruleFrontmatter(rule: ParsedRule, globsFormat: GlobsFormat): Record<str
   return { trigger: "always_on" };
 }
 
-/** A Windsurf-style `trigger` rule; nested names flatten to one level, so `a/b.md` lands at `rules/a-b.md`. */
 export function buildTriggerRuleArtifact(rule: ParsedRule, globsFormat: GlobsFormat = "string"): FileArtifact {
   return {
     path: join("rules", `${rule.name.replaceAll("/", "-")}.md`),
@@ -24,7 +23,6 @@ export function buildTriggerRuleArtifact(rule: ParsedRule, globsFormat: GlobsFor
   };
 }
 
-/** Every rule as a trigger rule, throwing when two flatten to one path. */
 export function buildTriggerRuleArtifacts(
   rules: readonly ParsedRule[],
   label: string,

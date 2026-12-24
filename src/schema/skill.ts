@@ -12,7 +12,6 @@ const CursorModelSchema = knownStringSchema(CURSOR_MODELS);
 
 export const SkillFrontmatterSchema = z
   .object({
-    // IDENTITY
     key: z.string().optional(),
     name: z
       .string()
@@ -25,32 +24,25 @@ export const SkillFrontmatterSchema = z
     metadata: z.record(z.string(), z.string()).optional(),
     "allowed-tools": z.string().optional(),
 
-    // INVOCATION CONTROL
-    argumentHint: z.string().optional(), // e.g., "[issue-number]" — Claude autocomplete
-    userInvocable: z.boolean().default(true), // false = hidden from / menu (Claude)
-    allowModelInvocation: z.boolean().default(true), // false = Claude won't auto-load
-    allowImplicitInvocation: z.boolean().default(true), // false = Codex explicit-only ($name)
+    argumentHint: z.string().optional(),
+    userInvocable: z.boolean().default(true),
+    allowModelInvocation: z.boolean().default(true),
+    allowImplicitInvocation: z.boolean().default(true),
 
-    // EXECUTION
     model: ModelSchema.optional(),
     effort: z.enum(EFFORT_LEVELS).optional(),
-    isolation: z.enum(SKILL_ISOLATION_MODES).optional(), // fork = Claude `context: fork`
+    isolation: z.enum(SKILL_ISOLATION_MODES).optional(),
 
-    // TOOL ACCESS (reuses existing ToolPermissionsSchema)
     tools: ToolPermissionsSchema.optional(),
 
-    // HOOKS (reuses existing HooksSchema)
     hooks: HooksSchema.optional(),
 
-    // ACTIVATION SCOPE
     paths: z.union([z.string(), z.array(z.string())]).optional(),
 
-    // METADATA
     category: z.string().optional(),
     tags: z.array(z.string()).default([]),
     version: z.string().optional(),
 
-    // PLATFORM TARGETS & OVERRIDES
     platforms: z
       .object({
         claude: z
@@ -70,14 +62,12 @@ export const SkillFrontmatterSchema = z
           .looseObject({
             enabled: z.boolean().default(true),
             model: CodexModelSchema.optional(),
-            // UI/branding (maps to agents/openai.yaml `interface` block)
             displayName: z.string().optional(),
             shortDescription: z.string().optional(),
             iconSmall: z.string().optional(),
             iconLarge: z.string().optional(),
             brandColor: z.string().optional(),
             defaultPrompt: z.string().optional(),
-            // MCP tool dependencies
             mcpDependencies: z
               .array(
                 z.object({

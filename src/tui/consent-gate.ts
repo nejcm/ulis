@@ -1,36 +1,19 @@
-/**
- * The "did the user actually scroll past every remote command" enforcement for the install-review
- * screens: a security control that blocks starting an install until every remote-command row (and
- * every warning row) has been scrolled fully into view at least once. No OpenTUI import - it reads
- * and writes scroll geometry only through `ConsentScrollRegion`, a narrow interface `app.ts` adapts
- * its `ScrollBoxRenderable`/`Renderable` panes onto. That is what makes the gate unit-testable
- * without a rendered TUI. `app.ts` owns row registration (`setRows`), the render loop that keeps
- * geometry current, and the notice/scroll/repaint side effects that follow a blocked start; this
- * module owns only the seen-tracking and the pass/fail decision.
- */
 import { PRESET_INSTALL_REVIEW_START_ROW, type TuiState } from "./state-model.js";
 
 const REVIEW_RESTORE_COOLDOWN_MS = 400;
 
-/** Screen-space vertical extent of a mounted row, or undefined if it is not currently mounted. */
 export interface RowExtent {
   readonly top: number;
   readonly height: number;
 }
 
-/** One scrollable pane, as the consent gate needs to read and nudge it. */
 export interface ConsentScrollRegion {
-  /** Visible viewport's screen-space top edge. */
   readonly viewportTop: number;
-  /** Visible viewport height, in rows. */
   readonly viewportHeight: number;
-  /** Current scroll offset; incremented to bring a row into view. */
   scrollTop: number;
-  /** Extent of the row `id`, or undefined if it is not currently mounted in this region. */
   extentOf(id: string): RowExtent | undefined;
 }
 
-/** A tracked row: the scroll region it lives in, plus its row id within that region. */
 export type ConsentRow = readonly [ConsentScrollRegion, string];
 
 export class ConsentGate {
@@ -42,7 +25,6 @@ export class ConsentGate {
   private paintedAfterRestore = false;
   private gateNotice = "";
 
-  /** Replaces the tracked remote-command and warning rows for the current frame. */
   setRows(commandRows: readonly ConsentRow[], warningRows: readonly ConsentRow[]): void {
     this.commandRows = commandRows;
     this.warningRows = warningRows;
@@ -59,14 +41,11 @@ export class ConsentGate {
     return (state.screen === "installReview" || state.screen === "presetInstallReview") && this.commandRows.length > 0;
   }
 
-  /** Identifies the reviewed content; a change re-arms the gate. Private so no caller can compute
-   *  a signature at one moment and apply it at another - `syncSignature` is the only entry point. */
   private currentConsentSignature(rendererWidth: number, state: TuiState): string {
     if (state.screen !== "installReview" && state.screen !== "presetInstallReview") return "";
     return JSON.stringify([rendererWidth, state.screen, state.remoteCommandSource, state.remoteCommands]);
   }
 
-  /** Re-arms the gate when the reviewed content has changed since the last sync. */
   syncSignature(rendererWidth: number, state: TuiState): void {
     const nextSignature = this.currentConsentSignature(rendererWidth, state);
     if (nextSignature === this.signature) return;
@@ -77,12 +56,7 @@ export class ConsentGate {
     this.gateNotice = "";
   }
 
-  /**
-   * Records that a review start was blocked: sets the explanatory notice and resets the restore
-   * cooldown. Returns whether there are unseen command rows left to scroll to. Callers must
-   * repaint FIRST (so pane geometry reflects the current frame) and only then, if this returned
-   * true, call `scrollToFirstUnseenConsentRow` - it reads geometry the repaint just rebuilt.
-   */
+  // Repaint before scrolling to the unseen row: the scroll reads geometry that the repaint rebuilds.
   blockReviewStart(state: TuiState): boolean {
     const count = this.commandRows.length;
     const allSeen = this.allConsentCommandsSeen();
@@ -119,13 +93,7 @@ export class ConsentGate {
     return extent.top >= region.viewportTop && extent.top + extent.height <= region.viewportTop + region.viewportHeight;
   }
 
-  /**
-   * Called once per frame: extends the seen range of every command row currently on screen,
-   * but only contiguously from what has already been seen - a row scrolled straight to its
-   * bottom without passing through its middle does NOT count the skipped middle as seen. This
-   * contiguity rule is the entire enforcement; without it a fast scroll or a jump-to-bottom
-   * would satisfy `allConsentCommandsSeen` without the user ever having read the row.
-   */
+  // Contiguous only: a jump to the bottom must not count the skipped middle as seen.
   markVisibleConsentRows(): void {
     for (const [region, id] of this.commandRows) {
       const extent = region.extentOf(id);
@@ -142,7 +110,6 @@ export class ConsentGate {
     }
   }
 
-  /** Marks the frame after a blocked start as painted; the cooldown in `reviewStartCanProceed` needs this. */
   notePainted(): void {
     this.paintedAfterRestore = true;
   }

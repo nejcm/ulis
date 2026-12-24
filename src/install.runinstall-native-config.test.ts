@@ -1,8 +1,3 @@
-// runInstall: cross-platform preserved-native-config contract (Claude, Cursor, ForgeCode, OpenCode)
-// and its missing/invalid-file edge cases - absent generated config, a mid-install copy failure, and
-// a backup-before-parse-failure. "leaves existing Codex config unchanged when generated config is
-// absent" lives here (not with the Codex TOML-merge tests) because it is part of this same
-// generated-config-absent contract, mirroring the neighboring OpenCode absent-config tests.
 import { afterEach, describe, expect, it } from "bun:test";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";

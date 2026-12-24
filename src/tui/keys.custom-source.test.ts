@@ -1,8 +1,3 @@
-// handleCustomSourceTextInputKey / applyCustomSourceTextInputChange / appendTextInput /
-// rememberCustomSource: the custom-source path text editor, paste handling, recent-path recall,
-// and save/escape/enter routing. Includes "custom source TextInput handler does not dedupe rapid
-// letter keys" — a dedupe-mechanics test, kept here because it exercises this same TextInput
-// handler rather than the generic key-dispatch dedupe covered in key-codes.
 import { afterEach, describe, expect, it } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

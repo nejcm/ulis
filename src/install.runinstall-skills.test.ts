@@ -20,7 +20,6 @@ afterEach(() => {
   cleanupInstallTempRoots();
 });
 
-// runInstall: ForgeCode installs plus skills/extensions install behavior (concurrency, scoping, argv).
 describe("runInstall", () => {
   it("installs ForgeCode AGENTS.md into the Forge home directory for global installs", async () => {
     const root = createTempRoot();

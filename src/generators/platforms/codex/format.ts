@@ -17,11 +17,6 @@ export function toTomlMultilineString(value: string): string {
   return `"""\n${escaped}\\\n"""`;
 }
 
-/**
- * Quote a string for the YAML files this platform emits. Delegates to the shared serializer's
- * escaping so a value cannot carry a line break — including the separators a YAML 1.1 reader
- * breaks on — into `agents/openai.yaml`.
- */
 export function toYamlString(value: string): string {
   return quoteYamlString(value);
 }

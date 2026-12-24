@@ -12,10 +12,6 @@ export interface ConfigDiagnosticOptions {
   readonly sourceDir?: string;
 }
 
-/**
- * Diagnostic context for a preset layer, matching the `preset:<name>` source label
- * `parseProject` uses, so a malformed manifest reads the same whichever path hit it first.
- */
 export function presetDiagnostic(preset: ResolvedPreset): Required<ConfigDiagnosticOptions> {
   return { source: `preset:${preset.name}`, sourceDir: preset.dir };
 }
@@ -34,9 +30,6 @@ function formatSchemaError(cause: unknown): string {
   return String(cause);
 }
 
-/**
- * Run `schema.parse(raw)` and attach `baseName` + resolved file path to validation errors.
- */
 export function parseConfigOrThrow<T>(
   schema: z.ZodType<T>,
   raw: unknown,
@@ -67,10 +60,6 @@ function configCandidates(baseName: string): readonly string[] {
   return [`${baseName}.yaml`, `${baseName}.yml`, `${baseName}.json`];
 }
 
-/**
- * Absolute path to the first existing file that {@link loadConfigFile} would read
- * (same `.yaml` → `.yml` → `.json` precedence).
- */
 export function resolveLoadedConfigPath(dir: string, baseName: string): string | undefined {
   for (const candidate of configCandidates(baseName)) {
     const filePath = join(dir, candidate);
@@ -101,13 +90,6 @@ type OptionalValidatedConfigOptions<T> = BaseValidatedConfigOptions<T> & {
   readonly defaultValue?: undefined;
 };
 
-/**
- * Load a structured config file. Tries `<baseName>.yaml` first, then
- * `<baseName>.yml`, then `<baseName>.json`. Returns `undefined` if none exist.
- *
- * YAML is preferred for the ulis config tree. JSON remains supported as a
- * fallback for legacy JSON-based layouts.
- */
 export function loadConfigFile(dir: string, baseName: string): unknown | undefined {
   return loadConfigEntry(dir, baseName)?.value;
 }
@@ -154,9 +136,6 @@ function loadConfigEntry(
   return undefined;
 }
 
-/**
- * Like `loadConfigFile`, but throws when no file is found.
- */
 export function loadRequiredConfigFile(dir: string, baseName: string): unknown {
   const value = loadConfigEntry(dir, baseName);
   if (value === undefined) {

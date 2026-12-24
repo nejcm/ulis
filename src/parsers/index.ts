@@ -13,7 +13,6 @@ import type { ParsedSkill } from "./skill.js";
 import { collectSkills } from "./skill.js";
 import { loadSkills } from "./skills.js";
 
-// Re-export individual parsers and types for callers that need them directly
 export { ParseAggregateError, ParseError } from "./_shared.js";
 export { enabledAgentsFor, parseAgents } from "./agent.js";
 export type { AgentPlatform, ParsedAgent } from "./agent.js";
@@ -41,11 +40,6 @@ export interface ParseProjectOptions {
   readonly source?: string;
 }
 
-/**
- * Parse all entity kinds from a ulis source directory in one call.
- * Collects every per-file error across agents, skills, and rules before
- * throwing, so users see all broken files at once instead of one at a time.
- */
 export function parseProject(sourceDir: string, options: ParseProjectOptions = {}): ParsedProject {
   const allErrors: ParseError[] = [];
   const source = options.source ?? "base";
@@ -90,8 +84,6 @@ export function parseProject(sourceDir: string, options: ParseProjectOptions = {
   );
   const mcp = collectConfigError(allErrors, () => loadMcp(sourceDir, { source, sourceDir }), { servers: {} });
   const permissions = collectConfigError(allErrors, () => loadPermissions(sourceDir, { source, sourceDir }), {});
-  // The trust gate reads its execution surface off these two files, so a malformed one has to
-  // surface here as a diagnostic rather than as a bare Error at install time.
   const skillsConfig = collectConfigError(allErrors, () => loadSkills(sourceDir, { source, sourceDir }), {});
   const extensionsConfig = collectConfigError(allErrors, () => loadExtensions(sourceDir, { source, sourceDir }), {});
 

@@ -1,7 +1,3 @@
-// handleTuiKey: the installReview and presetInstallReview screens — starting a run, toggling
-// backup/prune/extensions/stay-local, remote-review re-prepare vs invalidate, blocking start with
-// no platforms selected, back navigation, and the return-key alias and backspace cases for these
-// two screens.
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { cleanupTempRoots } from "../test-utils/fs.js";
@@ -109,7 +105,6 @@ describe("tui keys", () => {
     state.screen = "presetInstallReview";
     state.cursor = 0;
 
-    // Backup is part of the review fingerprint, so the review has to be regenerated with it.
     expect(handleTuiKey(state, " ")).toEqual({ type: "prepareRemoteInstall", action: "presetInstall" });
     expect(state.backup).toBe(false);
   });

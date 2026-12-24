@@ -2,10 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-// Bun scopes a module's top-level hooks to whichever test file first evaluates the module, not to
-// every importer, so a module-scope `afterEach` here would clean up after exactly one of the 12
-// consuming test files and leak a temp root per test in the other 11. Every consumer must call
-// cleanupTempRoots from its own literal afterEach instead.
+// No module-level `afterEach`: Bun would run it for the first importing test file only.
 const tmpRoots: string[] = [];
 
 export function createTempRoot(prefix = "ulis-test-"): string {

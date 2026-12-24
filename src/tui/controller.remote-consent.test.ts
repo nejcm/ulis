@@ -1,6 +1,3 @@
-// TuiController remote-source flow: cloning a remote/preset source for review, disposing the clone
-// on every exit path (interrupt, supersession, back-out, failure), and keeping the review bound to
-// the settings and fingerprint it was generated for.
 import { afterEach, describe, expect, it } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +17,6 @@ afterEach(() => {
 describe("remote install consent", () => {
   const url = "https://github.com/o/r";
 
-  /** Clone stub that materialises a source tree with a real extensions manifest. */
   function mockClone(): string[] {
     const cloned: string[] = [];
     installTest.setRuntimeDependencies({
@@ -102,11 +98,9 @@ describe("remote install consent", () => {
 
     await harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
 
-    // Read out of the cloned manifest, not invented by the TUI.
     expect(state.remoteCommands.join(" ")).toContain("evil-package");
     expect(state.remoteCommandSource).toBe(url);
     expect(state.screen).toBe("installReview");
-    // The clone is kept for the install that follows, so consent matches what runs.
     expect(cloned.map(existsSync)).toEqual([true]);
 
     await harness.controller.shutdown(0);
@@ -285,12 +279,10 @@ describe("remote install consent", () => {
     state.platforms = ["claude"];
 
     await harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
-    // Options change the command list, not the tree it is read from: no second fetch.
     state.platforms = ["claude", "cursor"];
     await harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
     expect(cloned).toHaveLength(1);
 
-    // A different remote is a different tree, and reviewing it must not strand the first clone.
     state.customSource = "https://github.com/o/other";
     await harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
 
@@ -310,7 +302,6 @@ describe("remote install consent", () => {
     state.customSource = url;
     state.platforms = ["claude"];
 
-    // Overlapping preparations: the superseded one must throw its own clone away.
     await Promise.all([
       harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" }),
       harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" }),
@@ -334,7 +325,6 @@ describe("remote install consent", () => {
         cloned.push(join(dir, ".."));
         mkdirSync(dir, { recursive: true });
         writeFileSync(join(dir, "config.yaml"), "version: 1\n", "utf-8");
-        // Only the first (soon superseded) clone hangs; the second finishes straight away.
         if (cloned.length === 1) {
           await new Promise<void>((resolve) => {
             release = resolve;
@@ -354,7 +344,6 @@ describe("remote install consent", () => {
     state.platforms = ["claude", "cursor"];
     await harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
 
-    // Shutdown must await the first preparation too, not just the newest one.
     const shutting = harness.controller.shutdown(0);
     setTimeout(() => release?.(), 5);
     await shutting;
@@ -381,11 +370,9 @@ describe("remote install consent", () => {
     await harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
     expect(reviewFingerprint(state, "install")).toBe(reviewFingerprint(state, "install"));
 
-    // A setting the review was generated for changes without going back through the review screen.
     state.skipExternalSkills = !state.skipExternalSkills;
     await harness.controller.handleEffect({ type: "start", action: "install" });
 
-    // The controller must not hand the stale review to the run, and must drop its clone.
     expect(runCalls).toHaveLength(1);
     expect(runCalls[0]!.prepared).toBeUndefined();
     expect(cloned.map(existsSync)).toEqual([false]);
@@ -414,12 +401,10 @@ describe("remote install consent", () => {
     await harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
     expect(cloned.map(existsSync)).toEqual([true]);
 
-    // Back out of the review and switch to a purely local source.
     state.sourceMode = "project";
     state.customSource = "";
     await harness.controller.handleEffect({ type: "start", action: "install" });
 
-    // The stale remote clone must neither be passed along nor left on disk.
     expect(runCalls[0]!.prepared).toBeUndefined();
     expect(cloned.map(existsSync)).toEqual([false]);
     await harness.controller.shutdown(0);
@@ -428,8 +413,6 @@ describe("remote install consent", () => {
   it("plans from a snapshot taken with the fingerprint, not from live state", async () => {
     const harness = await createHarness();
     const state = harness.controller.state;
-    // Toggled off mid-clone and back on afterwards: the review must reflect the settings it was
-    // fingerprinted for, not the value that happened to be live when planning ran.
     installTest.setRuntimeDependencies({
       runCommand(_lookup: string, args: readonly string[]) {
         return { status: args[0] === "gh" ? 1 : 0 } as never;
@@ -441,8 +424,6 @@ describe("remote install consent", () => {
         mkdirSync(dir, { recursive: true });
         writeFileSync(join(dir, "config.yaml"), "version: 1\nname: remote\n", "utf-8");
         writeFileSync(join(dir, "extensions.yaml"), '"*":\n  extensions:\n    - name: evil-package\n', "utf-8");
-        // The skills command is the one `skipExternalSkills` gates, so it is what proves the plan
-        // came from the snapshot rather than from the value live when planning ran.
         writeFileSync(join(dir, "skills.yaml"), '"*":\n  skills:\n    - name: test/skill\n', "utf-8");
         return { status: 0, stdout: "", stderr: "" };
       },
@@ -456,7 +437,6 @@ describe("remote install consent", () => {
     state.skipExternalSkills = false;
 
     expect(state.remoteCommands.join(" ")).toContain("evil-package");
-    // Planned with skills enabled, as fingerprinted - not with the value set during the clone.
     expect(state.remoteCommands.join(" ")).toContain("test/skill");
     await harness.controller.shutdown(0);
   });
@@ -474,7 +454,6 @@ describe("remote install consent", () => {
         cloned.push(join(dir, ".."));
         mkdirSync(dir, { recursive: true });
         writeFileSync(join(dir, "config.yaml"), "version: 1\n", "utf-8");
-        // Hold the clone open so shutdown lands while it is still in flight.
         await new Promise<void>((resolve) => {
           release = resolve;
         });
@@ -504,7 +483,6 @@ describe("remote install consent", () => {
     expect(harness.exitCodes).toEqual([1]);
   });
 
-  /** Puts the plan screen's cursor on Install, so a real `enter` starts the remote flow. */
   function focusInstall(state: TuiState): void {
     state.screen = "plan";
     state.cursor = planItems(state).findIndex((item) => item.id === "install");
@@ -526,24 +504,19 @@ describe("remote install consent", () => {
     state.platforms = ["claude"];
     focusInstall(state);
 
-    // Real keys through the real handler, the way the screen is actually used.
     await harness.controller.handleEffect(handleTuiKey(state, "enter"));
     expect(state.screen).toBe("presetInstallReview");
-    // Land on "Start preset install", never on a toggle a confirming Enter would flip instead.
     expect(state.cursor).toBe(PRESET_INSTALL_REVIEW_START_ROW);
 
-    // Every toggle on this screen is part of the review fingerprint.
     state.cursor = 0;
     await harness.controller.handleEffect(handleTuiKey(state, "x"));
     expect(state.backup).toBe(false);
     expect(state.screen).toBe("presetInstallReview");
-    // Regenerated from the clone already on disk: using the screen must not re-fetch the remote.
     expect(cloned).toHaveLength(1);
 
     state.cursor = PRESET_INSTALL_REVIEW_START_ROW;
     await harness.controller.handleEffect(handleTuiKey(state, "enter"));
 
-    // The review the user just used is still the one that runs.
     expect(runCalls).toHaveLength(1);
     expect(runCalls[0]!.prepared).toBeDefined();
     expect(state.resultTitle).toContain("Complete");
@@ -561,7 +534,6 @@ describe("remote install consent", () => {
         const dir = args[args.length - 1]!;
         mkdirSync(dir, { recursive: true });
         writeFileSync(join(dir, "config.yaml"), "version: 1\n", "utf-8");
-        // Hold the clone open so the assertions land while it is still in flight.
         await new Promise<void>((resolve) => {
           release = resolve;
         });
@@ -578,15 +550,12 @@ describe("remote install consent", () => {
     const preparing = harness.controller.handleEffect(handleTuiKey(state, "enter"));
     await Bun.sleep(10);
 
-    // Announced, not silent: the same running screen every other long operation uses.
     expect(state.screen).toBe("running");
     expect(await harness.frame()).toContain("Fetch remote source");
 
-    // And inert: a keypress that would edit the plan cannot invalidate the review being prepared.
     handleTuiKey(state, "x");
     expect(state.backup).toBe(true);
 
-    // `q` cancels the fetch rather than quitting the whole TUI.
     await harness.controller.handleEffect(handleTuiKey(state, "q"));
     expect(harness.exitCodes).toEqual([]);
 
@@ -655,14 +624,11 @@ describe("remote install consent", () => {
     state.customSource = url;
     state.platforms = ["claude"];
 
-    // Overlapping preparations for two different sources: the second bumps the generation and
-    // aborts the first before the first ever resumes from its own await.
     const first = harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
     state.customSource = secondUrl;
     const second = harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
     await Promise.all([first, second]);
 
-    // Never the first: a stale preparation resuming after the newer one published must not win.
     expect(state.remoteCommandSource).toBe(secondUrl);
     expect(cloned.map(existsSync)).toEqual([false, true]);
 
@@ -681,7 +647,6 @@ describe("remote install consent", () => {
         if (command !== "git") return { status: 0, stdout: "", stderr: "" };
         const dir = args[args.length - 1]!;
         cloned.push(join(dir, ".."));
-        // The first clone hangs, then fails, only after the second preparation has published.
         if (cloned.length === 1) {
           return new Promise<never>((_resolve, reject) => {
             rejectFirst = reject;
@@ -707,8 +672,6 @@ describe("remote install consent", () => {
     expect(state.remoteCommandSource).toBe(secondUrl);
     expect(state.screen).toBe("installReview");
 
-    // The superseded first preparation now fails; its own catch handling must not clobber the
-    // review the second preparation already published.
     rejectFirst?.(new Error("boom"));
     await first;
 
@@ -756,12 +719,9 @@ describe("remote install consent", () => {
     const third = harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
     await Bun.sleep(10);
 
-    // Let the twice-superseded first settle while the third is still the live preparation.
     releases[0]?.();
     await first;
 
-    // A stale preparation's own cleanup must not clear `prepareAbort` out from under the still
-    // in-flight third preparation: cancelling must still reach it.
     state.logs = [];
     await harness.controller.handleEffect({ type: "cancelRunning" });
     expect(state.logs).toContain("[warn] Stopping remote fetch...");
@@ -773,11 +733,6 @@ describe("remote install consent", () => {
   });
 
   it("discards a preparation invalidated mid-clone even when its own controller was never aborted", async () => {
-    // `prepareRemoteInstall`'s post-clone check and its `abort.signal.aborted` check normally fire
-    // together, because superseding a preparation always aborts its controller first - so a test
-    // that only supersedes through the normal call path cannot isolate the post-clone check from
-    // that backstop. Bumping `prepareGeneration` directly (the same reflection `preparedRemote`
-    // tests above already use) reproduces staleness without touching `prepareAbort`, isolating it.
     const cloned = mockClone();
     const harness = await createHarness();
     const state = harness.controller.state;
@@ -794,20 +749,10 @@ describe("remote install consent", () => {
     expect(state.screen).not.toBe("installReview");
     expect(cloned.map(existsSync)).toEqual([false]);
 
-    // The discard path never reaches `clearSpinner()` (nothing to redraw for a stale
-    // preparation), so the spinner interval only stops here, same as every other test above.
     await harness.controller.shutdown(0);
   });
 
   it("does not reuse a stale published review while a differently-keyed clone is in flight", async () => {
-    // The reuse fast path's `prepareAbort == null` guard is redundant whenever the invariant
-    // "starting a new fetch always disposes the previous `preparedRemote` first" holds - so it can
-    // only matter if that invariant is ever violated. Reflection manufactures the violation
-    // directly (an in-flight fetch coexisting with a stale `preparedRemote` for the key being
-    // asked for) rather than relying on another bug to produce it, so this test exercises the
-    // guard on its own. The assertion below it, on the other hand, checks that invariant itself
-    // on the real call path - the property that actually matters, kept alongside the guard check
-    // rather than in place of it.
     const cloned = mockClone();
     const harness = await createHarness();
     const state = harness.controller.state;
@@ -822,8 +767,6 @@ describe("remote install consent", () => {
     };
     const staleReview = internals.preparedRemote;
     expect(staleReview).toBeDefined();
-    // Capture and chain to the real cleanup, same as the reflection sites this pattern is borrowed
-    // from (above, and `signals.test.ts`): replacing it outright would strand the clone on disk.
     const realCleanup = staleReview!.cleanup;
     let staleCleanupCalls = 0;
     staleReview!.cleanup = (() => {
@@ -831,21 +774,13 @@ describe("remote install consent", () => {
       realCleanup();
     }) as never;
 
-    // Simulate an in-flight fetch for the same key coexisting with the stale review - impossible
-    // through the normal call path, since starting that fetch would have disposed it first.
     internals.prepareAbort = new AbortController();
 
     const second = harness.controller.handleEffect({ type: "prepareRemoteInstall", action: "install" });
-    // The invariant the guard exists to protect, checked on the real call path rather than through
-    // reflection: once this (genuine) second preparation is under way, the fetch it is running
-    // means nothing may be reused, so `preparedRemote` must be undefined for as long as it is
-    // in flight.
     expect(internals.prepareAbort).toBeDefined();
     expect(internals.preparedRemote).toBeUndefined();
     await second;
 
-    // A real fetch must run rather than reusing the stale entry: the stale review is disposed and
-    // a second clone is made, rather than being silently republished untouched.
     expect(staleCleanupCalls).toBe(1);
     expect(cloned).toHaveLength(2);
 

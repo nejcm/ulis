@@ -2,7 +2,6 @@ import type { ToolPermissions } from "../schema.js";
 
 export type ToolPlatform = "claude" | "cursor" | "opencode" | "codex" | "forgecode" | "antigravity" | "devin";
 
-// mapping agent tool permissions to tool names for each platform
 const PLATFORM_TOOL_NAMES: Record<
   Exclude<ToolPlatform, "opencode" | "codex">,
   {
@@ -58,29 +57,16 @@ const PLATFORM_TOOL_NAMES: Record<
   },
 };
 
-/** Every tool name `mapTools` can emit for a list-based platform, in declaration order. */
 export function allMappedToolNames(platform: keyof typeof PLATFORM_TOOL_NAMES): string[] {
   return Object.values(PLATFORM_TOOL_NAMES[platform]).flat();
 }
 
-/**
- * Map canonical `ToolPermissions` to a flat list of platform-specific tool
- * names. Returns an empty array for `opencode` (see `mapOpencodeTools`) and
- * `codex`, which has no per-agent tool list.
- *
- * Subagent allowlist (`tools.agent`) is appended for `claude` (`Agent(name1, name2)`
- * in `allowed-tools`), `antigravity` (`invoke_subagent`) and `devin` (`run_subagent`, `read_subagent`), the last two without an allowlist.
- *
- * Tool name maps are internal ULIS defaults and not user-configurable.
- */
 export function mapTools(perms: ToolPermissions, platform: ToolPlatform): string[] {
   // A string allowlist holds Claude tool names, which Antigravity and Devin would not recognize.
   if (typeof perms === "string")
     return platform === "antigravity" || platform === "devin" ? [] : perms.split(",").map((t) => t.trim());
 
   if (platform === "opencode" || platform === "codex") {
-    // These platforms consume the structured `ToolPermissions` directly;
-    // no flat tool name list is needed.
     return [];
   }
 
@@ -94,7 +80,6 @@ export function mapTools(perms: ToolPermissions, platform: ToolPlatform): string
   if (perms.search) tools.push(...names.search);
   if (perms.browser) tools.push(...names.browser);
 
-  // Subagent spawning: only Claude supports the `Agent(name, ...)` syntax.
   if (platform === "claude") {
     if (perms.agent === true) {
       tools.push("Agent");
@@ -113,10 +98,7 @@ export function mapTools(perms: ToolPermissions, platform: ToolPlatform): string
   return [...new Set(tools)];
 }
 
-/**
- * OpenCode's deprecated agent `tools` map. OpenCode folds `write`, `edit` and `patch` into one `edit`
- * permission, so either canonical flag enables it. A string is an allowlist of native tool ids.
- */
+// OpenCode folds `write`, `edit` and `patch` into one `edit` permission.
 export function mapOpencodeTools(perms: ToolPermissions): Record<string, boolean> {
   if (typeof perms === "string") {
     const allowed = perms

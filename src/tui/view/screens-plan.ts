@@ -1,12 +1,3 @@
-/**
- * The flow-start screen, the plan screen, and the three source-path screens that hang off the
- * plan's "Base source" field: `sourceView` (pick project/global/custom), `customSourceView` and
- * `customPresetSourceView` (type a path). Grouping rule: this file owns the screens that lead the
- * user toward *which* source to read. Multi-select/toggle picker screens (presets, platforms) and
- * the missing-source recovery screen are in `./screens-select.ts` instead - check there if a
- * screen you expected here isn't. Depends on `./types.js` and `./primitives.js` only; does not
- * import `./screens-select.ts` or `./screens-review.ts`.
- */
 import { redactUserinfo } from "../../utils/redact.js";
 import {
   formatDestinationMode,
@@ -79,8 +70,7 @@ export function planView(state: TuiState, cwd?: string, userHome?: string): Scre
 
   const actions: ViewRow[] = planItems(state).flatMap((item, index) => {
     const value = planItemValue(state, item);
-    // Not a truthiness test: `value` is `string | undefined`, and an empty string is a value the
-    // row should still show, not treat as absent.
+    // An empty string is still a value to show.
     const row = option(state, index, item.label, value !== undefined ? { value } : {});
     return item.breakAfter ? [row, { kind: "blank" } as ViewRow] : [row];
   });
@@ -163,8 +153,7 @@ export function customSourceView(state: TuiState): ScreenView {
     breadcrumbs: ["Start", "Custom source", "Path"],
     panes: [pane("recent", "Recent", rows)],
     input: {
-      // NOT redacted: app.ts writes this back into the live field, so redacting here would strip
-      // the credentials out of the value before the clone ever sees them.
+      // Not redacted: app.ts writes this back into the live field that the clone reads.
       value: state.textInput,
       placeholder: "Path to .ulis or its parent directory",
       focused: state.cursor === 0,

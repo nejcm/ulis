@@ -6,13 +6,6 @@ import type { Diagnostic } from "../types.js";
 
 export type { Diagnostic };
 
-/**
- * Validate cross-entity references in the parsed bundle.
- * Checks:
- *   - agent.skills[]   → must reference a parsed skill   (warning)
- *   - agent.mcpServers → must reference an mcp.json key  (error)
- *   - tools.agent: []  → must reference a parsed agent   (warning)
- */
 export function validateCrossRefs(
   agents: readonly ParsedAgent[],
   skills: readonly ParsedSkill[],
@@ -25,7 +18,6 @@ export function validateCrossRefs(
   const mcpServerNames = new Set(Object.keys(mcp.servers));
 
   for (const agent of agents) {
-    // 1. Skill references (warning — skill may be platform-installed elsewhere)
     if (agent.frontmatter.skills) {
       for (const skillRef of agent.frontmatter.skills) {
         if (!skillNames.has(skillRef)) {
@@ -40,7 +32,6 @@ export function validateCrossRefs(
       }
     }
 
-    // 2. MCP server references (error — output config will be broken)
     if (agent.frontmatter.mcpServers) {
       for (const mcpRef of agent.frontmatter.mcpServers) {
         if (!mcpServerNames.has(mcpRef)) {
@@ -55,7 +46,6 @@ export function validateCrossRefs(
       }
     }
 
-    // 3. Subagent allowlist (warning — Claude will silently ignore unknown names)
     const { tools } = agent.frontmatter;
     const agentTool = typeof tools !== "string" ? tools.agent : undefined;
     if (Array.isArray(agentTool)) {

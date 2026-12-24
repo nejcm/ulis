@@ -25,7 +25,6 @@ describe("formatContextHintsComment", () => {
     expect(out).toContain("-->");
     expect(out).toContain("[ULIS contextHints]");
     expect(out).toContain("maxInputTokens: 10000");
-    // "normal" priority is not emitted (default)
     expect(out).not.toContain("priority: normal");
   });
 

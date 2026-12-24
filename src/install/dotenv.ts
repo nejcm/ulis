@@ -3,24 +3,11 @@ import { join } from "node:path";
 
 import { InstallError } from "./errors.js";
 
-/**
- * Variables that steer how a child process finds, fetches and loads code. A remote `.env` is attacker-
- * controlled, so setting one of these would hijack the very `npx`/`bunx` command the user approved.
- * Local sources keep the old behaviour.
- *
- * `HOME`/`USERPROFILE` are here because they relocate where `npx`/`bunx` read `.npmrc` and
- * `.bunfig.toml` (as does `XDG_CONFIG_HOME` on Linux), and `script-shell=` in an `.npmrc` is a
- * code-execution primitive; `ComSpec` is the
- * shell Node launches for `spawn({ shell: true })` on Windows; `SSH_ASKPASS`/`SSH_AUTH_SOCK` are the
- * ssh-side hole next to the `GIT_*` ones.
- */
+// `HOME`, `USERPROFILE` and `XDG_CONFIG_HOME` relocate `.npmrc` and `.bunfig.toml`, which can run code.
+// `ComSpec` is the shell Node spawns on Windows.
 const UNTRUSTED_ENV_DENYLIST =
   /^(?:PATH|HOME|USERPROFILE|XDG_CONFIG_HOME|ComSpec|NODE_.*|npm_.*|BUN_.*|LD_.*|DYLD_.*|GIT_.*|SSH_.*|(?:HTTP|HTTPS|ALL|NO)_PROXY)$/iu;
 
-/**
- * Load environment variables from `<rootDir>/.env` without overriding existing values.
- * `untrusted` marks a remote source, whose `.env` may not set {@link UNTRUSTED_ENV_DENYLIST} keys.
- */
 export function loadDotEnv(
   rootDir: string,
   env: NodeJS.ProcessEnv = process.env,

@@ -78,18 +78,6 @@ export class ParseAggregateError extends Error {
   }
 }
 
-/**
- * Scans a directory for .md files, parses frontmatter with the given Zod schema,
- * and calls `build` to shape each item. Returns both successful items and per-file
- * ParseErrors so callers can choose to fail-fast or collect-all.
- *
- * Missing directory → { items: [], errors: [] } (uniform across all parsers).
- *
- * Entries are sorted byte-wise (default `Array.sort`, not `localeCompare`) because parse order
- * becomes output order — rule index bullets, agent-map key order — and `readdirSync` returns raw
- * dirent order under Bun. That order varies by filesystem and by checkout, which would break the
- * byte-identical-output invariant.
- */
 export function readMarkdownDir<TFrontmatter, TItem>(
   dir: string,
   schema: ZodSchema<TFrontmatter>,
@@ -99,6 +87,7 @@ export function readMarkdownDir<TFrontmatter, TItem>(
 ): { items: readonly TItem[]; errors: readonly ParseError[] } {
   if (!existsSync(dir)) return { items: [], errors: [] };
 
+  // Byte-wise sort, not `localeCompare`: parse order becomes output order, and raw order varies by machine.
   let files: string[];
   if (opts?.recursive) {
     files = (readdirSync(dir, { recursive: true }) as string[])

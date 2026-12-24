@@ -1,10 +1,3 @@
-/**
- * Public face of `tui/view/`: `buildScreenView` dispatches `state.screen` to the screen-group
- * modules (`screens-plan.ts`, `screens-select.ts`, `screens-review.ts`, `screens-run.ts`) and this
- * file re-exports exactly the runtime surface the rest of the TUI consumes -
- * `MIN_COLUMNS`/`MIN_ROWS`/`SPLIT_COLUMNS`, `displayWidth`, `splitLogTag`, plus the `ScreenView`
- * family of types. It holds no screen logic of its own; that all lives one level down.
- */
 import type { TuiState } from "../state-model.js";
 import { customPresetSourceView, customSourceView, flowView, planView, sourceView } from "./screens-plan.js";
 import { installReviewView, presetInstallReviewView } from "./screens-review.js";

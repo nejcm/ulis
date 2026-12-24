@@ -15,14 +15,10 @@ export function resolveAgentName(fileName: string, frontmatter: AgentFrontmatter
   return frontmatter.name ?? fileName;
 }
 
-/** Filter agents that are not explicitly disabled for the given platform. */
 export function enabledAgentsFor(agents: readonly ParsedAgent[], platform: AgentPlatform): readonly ParsedAgent[] {
   return agents.filter((a) => a.frontmatter.platforms?.[platform]?.enabled !== false);
 }
 
-/**
- * Parse and validate all agent markdown files from the provided directory.
- */
 export function parseAgents(agentsDir: string): readonly ParsedAgent[] {
   const { items, errors } = readMarkdownDir(
     agentsDir,

@@ -1,7 +1,3 @@
-// selectors.ts: source/destination planning (planSource), remote-vs-local classification, custom
-// preset refs, and credential redaction across the display, recent-source, and preference-snapshot
-// paths. Also covers planItems id-uniqueness, and touches keys.ts/preferences.ts where a test needs
-// to drive state through a real key handler or round-trip it through the preferences snapshot.
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { cleanupTempRoots } from "../test-utils/fs.js";
@@ -17,10 +13,6 @@ import {
 } from "./selectors.js";
 import { createInitialState } from "./state-model.js";
 
-// No test here creates a temp root today, but this file's tests were covered by keys.test.ts's
-// root afterEach at baseline (before the split) - kept as a literal no-op hook so a temp root
-// added later here is not silently leaked. See test-support.ts for why this must stay literal
-// per file rather than centralised.
 afterEach(cleanupTempRoots);
 
 describe("remote sources", () => {
@@ -35,7 +27,6 @@ describe("remote sources", () => {
     state.sourceMode = "custom";
     state.customSource = url;
 
-    // `sourceExists` must be true without cloning, or the TUI diverts to the missingSource screen.
     expect(planSource(state, "/project", "/home/u")).toMatchObject({
       sourceDir: url,
       destBase: "/project",
@@ -70,7 +61,6 @@ describe("remote sources", () => {
 
     const { effect } = handleCustomSourceTextInputKey(state, "enter", "/project");
 
-    // No scan effect: there is nothing to list until it is cloned.
     expect(effect).toEqual({ type: "none" });
     expect(state.customPresetSource).toBe(url);
     expect(state.presetSourceMode as string).toBe("custom");
@@ -86,7 +76,6 @@ describe("remote sources", () => {
     state.customPresetSource = "https://github.com/o/preset";
     expect(remotePresetRef(state)).toBe("https://github.com/o/preset");
 
-    // Switching to the custom-base flow must not drag the preset URL along with it.
     handleTuiKey(state, "escape");
     state.flow = "custom";
     expect(remotePresetRef(state)).toBeUndefined();
@@ -99,7 +88,6 @@ describe("remote sources", () => {
     state.presetSourceMode = "custom";
     state.customPresetSource = "https://github.com/o/preset";
 
-    // Pick "Use custom source" from the flow screen.
     state.cursor = 2;
     handleTuiKey(state, "enter");
 
@@ -164,15 +152,11 @@ describe("credential persistence", () => {
 
     snapshotTuiPreferences(state);
 
-    // Persisting must not mutate what the clone will use.
     expect(state.customSource).toBe(credentialed);
     expect(planSource(state, "/project", "/home/u").sourceDir).toBe(credentialed);
   });
 });
 
-// 3.2: nothing checked that plan item ids are unique within a flow. `planItemCursor` (keys.ts)
-// takes the first match on a duplicate, and the exhaustive `assertNeverPlanItemId` switch stays
-// happy either way, so a duplicate id would silently misroute cursor navigation with no type error.
 describe("planItems", () => {
   it("has unique ids for the dashboard flow", () => {
     const state = createInitialState();

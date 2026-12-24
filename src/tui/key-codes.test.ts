@@ -1,9 +1,3 @@
-// handleTuiKey: confirm-key aliases (return/CR/LF), quit/cancel routing, ANSI and named
-// navigation-key aliases, the 35 ms rapid-repeat dedupe window, and generic backspace/delete back
-// navigation. Includes "deduplicates rapid enter so presets back does not immediately open source"
-// (a dedupe-mechanics test placed here rather than in presets) and "delete key navigates back
-// outside custom source" (despite its name, it exercises the platforms screen, not custom source —
-// a generic-back-nav case).
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { cleanupTempRoots } from "../test-utils/fs.js";
@@ -47,7 +41,7 @@ describe("tui keys", () => {
       { name: "team", displayName: "Team", description: "", source: "user", dir: "/p" },
     ]);
     state.screen = "presets";
-    state.cursor = 1; // Back to plan
+    state.cursor = 1;
     const originalNow = Date.now;
     let now = 1_000;
     Date.now = () => now;
@@ -218,13 +212,9 @@ describe("tui keys", () => {
       handleTuiKey(state, "down");
       expect(state.cursor).toBe(1);
 
-      // Same key again inside the window: `isDuplicateKeyEvent` short-circuits before dispatch, so
-      // the cursor does not move a second time.
       expect(handleTuiKey(state, "down")).toEqual({ type: "none" });
       expect(state.cursor).toBe(1);
 
-      // A fresh state clears the tracker (createInitialState resets it), so the same key is
-      // handled normally again rather than staying suppressed forever.
       const freshState = createInitialState();
       expect(handleTuiKey(freshState, "down")).toEqual({ type: "none" });
       expect(freshState.cursor).toBe(1);

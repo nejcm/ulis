@@ -203,9 +203,8 @@ function seedMissingTomlTables(
   const existingHeaders = new Set(tomlTableHeaders(existingContent).map(({ key }) => key));
   const missingHeaders = tomlTableHeaders(generatedContent)
     .filter(({ kind }) => onlyKind === undefined || kind === onlyKind)
-    // toml-patch cannot patch a newly seeded nested array-of-tables (for
-    // example [[skills.config]]). Without the seed it emits an equivalent
-    // inline array and still preserves the surrounding document.
+    // toml-patch cannot patch a newly seeded nested array of tables such as [[skills.config]].
+    // Without the seed it writes an equivalent inline array.
     .filter(({ kind, path }) => kind !== "array" || path.length === 1)
     .filter((header) => shouldSeed?.(header) ?? true)
     .filter(({ key }) => !existingHeaders.has(key))
@@ -258,7 +257,6 @@ export function parseMergeableConfig(
   return parseYaml(content) as unknown;
 }
 
-/** JSONC to JSON: blanks line and block comments outside strings, keeping parse-error positions. */
 export function stripJsonComments(content: string): string {
   // An unterminated block comment matches nothing and is left for JSON.parse to reject.
   return content.replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, (match) =>
@@ -270,7 +268,6 @@ export function writeMergeableConfig(filePath: string, value: unknown): void {
   writeFile(filePath, serializeMergeableConfig(filePath, value));
 }
 
-/** Split out so a destination write can serialise here and write through `writeDestinationFile` in `preserved-native-configs.ts`. */
 export function serializeMergeableConfig(filePath: string, value: unknown): string {
   const ext = extname(filePath).toLowerCase();
   if (!MERGE_EXTS.has(ext)) throw new Error(`Unsupported config extension: ${ext}`);
@@ -279,35 +276,18 @@ export function serializeMergeableConfig(filePath: string, value: unknown): stri
   return stringifyYaml(value);
 }
 
-/**
- * Counterpart to `writeDestinationFile` in `preserved-native-configs.ts`, but for the generated tree,
- * which ULIS owns outright and rewrites on every build: a symlink there is replaced rather than
- * refused, since nobody put it there deliberately.
- */
 function writeGeneratedFile(filePath: string, content: string | Buffer): void {
   writeFileExclusively(filePath, content);
 }
 
-/**
- * Does not refuse a symlink at `filePath` — the rename replaces whatever is there without following
- * it. A caller writing into a destination where a symlink could point somewhere else must refuse
- * first: `writeDestinationFile` in `preserved-native-configs.ts` does that before calling this.
- */
+// Replaces a symlink without a warning; destination writes must refuse one first, as `writeDestinationFile` does.
 export function writeFileExclusively(filePath: string, content: string | Buffer, sourceMode?: number): void {
   ensureDir(dirname(filePath));
-  // The mode to land on: the one the file being replaced already had, or - when there is nothing to
-  // replace - the mode of the file being copied in. A fresh create lands at the process umask, so a
-  // `0600` config holding MCP environment values came back `0644` and readable by every local user.
-  // A verbatim copy of a `0600` generated file onto a path that does not exist yet has the same
-  // problem from the other side.
+  // A fresh create lands at the umask, which would make a `0600` config with MCP secrets world-readable.
   const mode = existingFileMode(filePath) ?? sourceMode;
-  // Written to a sibling and renamed over the target, so a failed write leaves the old file intact;
-  // removing first lost the MCP servers and hooks it held whenever the write then failed.
+  // Sibling plus rename: a failed write must leave the old file intact.
   const tempPath = join(dirname(filePath), `.${basename(filePath)}.ulis-${randomBytes(6).toString("hex")}.tmp`);
-  // Created, written and chmodded through one descriptor. `wx` is the exclusive create; `fchmodSync`
-  // needs no path, and resolving the path a second time to `chmod` it would leave a window for a
-  // concurrent writer to swap in a symlink and have us change permissions on a file outside the
-  // destination. `applyMode` in `src/install/fs.ts` avoids the same window the same way.
+  // One descriptor throughout: a second path lookup for the chmod could hit a symlink swapped in meanwhile.
   const handle = openSync(tempPath, "wx", mode ?? 0o666);
   try {
     try {
@@ -332,7 +312,6 @@ function isSymbolicLink(filePath: string): boolean {
   }
 }
 
-/** Mode of an existing regular file. A directory fails at the write; a symlink is refused by the caller — `writeDestinationFile` in `preserved-native-configs.ts` — before this runs. */
 export function existingFileMode(filePath: string): number | undefined {
   try {
     const stats = lstatSync(filePath);
@@ -343,10 +322,7 @@ export function existingFileMode(filePath: string): number | undefined {
 }
 
 function mergeOrCopyFile(srcFile: string, destFile: string): void {
-  // A symlink at the destination is never a merge base. `raw/` layers merge into the generated tree
-  // one after another, so the first layer copying a link in was enough for the second to read
-  // through it and write through it - a remote source having the build modify a file outside the
-  // generated tree, after the trust prompt had already been answered. Replaced, not followed.
+  // Never merge through a symlink: an earlier `raw/` layer can plant one that points outside the tree.
   if (isSymbolicLink(destFile) || !fileExists(destFile) || !isMergeable(destFile)) {
     copyRawFile(srcFile, destFile);
     return;
@@ -363,11 +339,7 @@ function mergeOrCopyFile(srcFile: string, destFile: string): void {
   }
 }
 
-/**
- * Copy one `raw/` file into the generated tree. The removal is non-recursive, so a symlink an
- * earlier layer left there is unlinked as a link rather than written through, and a directory stops
- * it. The source is copied as it is - a link in `raw/` stays a link, which is the author's own tree.
- */
+// Non-recursive removal: a symlink from an earlier layer is unlinked, never written through.
 function copyRawFile(srcFile: string, destFile: string): void {
   ensureDir(dirname(destFile));
   rmSync(destFile, { force: true });

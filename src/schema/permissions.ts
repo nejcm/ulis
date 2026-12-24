@@ -4,17 +4,14 @@ import { CLAUDE_PERMISSION_MODES, CODEX_APPROVAL_MODES } from "../constants.js";
 import { emptyYamlAsEmptyObject } from "../utils/yaml.js";
 
 const PermissionActionSchema = z.enum(["allow", "ask", "deny"]);
-const PermissionRuleSchema = z.union([
-  PermissionActionSchema,
-  z.record(z.string(), PermissionActionSchema), // pattern → action
-]);
+const PermissionRuleSchema = z.union([PermissionActionSchema, z.record(z.string(), PermissionActionSchema)]);
 
 export const PermissionsConfigSchema = emptyYamlAsEmptyObject(
   z.object({
     claude: z
       .object({
         defaultMode: z.enum(CLAUDE_PERMISSION_MODES).optional(),
-        allow: z.array(z.string()).optional(), // e.g. ["Bash(npm run *)", "Read(**)"]
+        allow: z.array(z.string()).optional(),
         deny: z.array(z.string()).optional(),
         ask: z.array(z.string()).optional(),
         additionalDirectories: z.array(z.string()).optional(),
@@ -57,17 +54,14 @@ export const PermissionsConfigSchema = emptyYamlAsEmptyObject(
 
     cursor: z
       .object({
-        // ~/.cursor/permissions.json — overrides in-app allowlists when present
-        // Format: "server:tool" — e.g. "github:*", "*:list_*", "*:*"
         mcpAllowlist: z.array(z.string()).optional(),
-        // Format: command prefix — e.g. "git", "npm", "cargo build"
         terminalAllowlist: z.array(z.string()).optional(),
       })
       .optional(),
 
     devin: z
       .object({
-        allow: z.array(z.string()).optional(), // e.g. ["Exec(git)", "Read(src/**)", "Fetch(domain:x)", "mcp__s__*"]
+        allow: z.array(z.string()).optional(),
         deny: z.array(z.string()).optional(),
         ask: z.array(z.string()).optional(),
       })

@@ -1,17 +1,3 @@
-/**
- * Translate canonical ${VAR} syntax to tool-specific format.
- *
- * Targets:
- * - opencode_header: ${VAR} → {env:VAR}  (OpenCode remote server headers)
- * - opencode_env:    ${VAR} → {env:VAR}  (OpenCode local server environment)
- * - codex:           ${VAR} → ${VAR}     (Codex stdio args / env values)
- * - cursor:          ${VAR} → ${env:VAR}  (Cursor mcp.json command, args, env, url, headers)
- * - claude:          ${VAR} → ${VAR}
- * - forgecode:       ${VAR} → ${VAR}
- * - antigravity:     ${VAR} → ${VAR}     (verbatim; Antigravity documents no interpolation)
- * - hermes:          ${VAR} → ${VAR}     (verbatim; Hermes interpolates from env and ~/.hermes/.env)
- * - devin:           ${VAR} → ${env:VAR}  (Devin mcp_config.json command, args, env, url, headers)
- */
 export function translateEnvVar(
   value: string,
   target:

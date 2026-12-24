@@ -31,8 +31,7 @@ describe("generateClaude CLAUDE.md alias", () => {
 
     writeResult(generateClaude(createProject(sourceDir)), outDir, "claude", silentLogger);
 
-    // Claude Code only loads an alias written as `@AGENTS.md`; a markdown link is inert prose, so
-    // this assertion is the difference between AGENTS.md reaching the model and reaching nothing.
+    // Claude Code only loads `@AGENTS.md`; a markdown link is inert prose.
     expect(readTextFile(join(outDir, "CLAUDE.md"))).toBe("@AGENTS.md\n");
   });
 

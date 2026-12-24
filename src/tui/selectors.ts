@@ -1,10 +1,3 @@
-/**
- * Non-mutating selectors, formatters, and toggles derived from {@link TuiState}: no key handling,
- * and nothing here writes to `state` - the highest-value testable seam in the TUI. Not fully
- * side-effect-free, though: `planSource` and `normalizeCustomSourceInput` probe the filesystem via
- * `existsSync`, and several functions default their `cwd`/`userHome` parameters to
- * `process.cwd()`/`homedir()`.
- */
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -28,8 +21,6 @@ import {
 } from "./state-model.js";
 
 export function planSource(state: TuiState, cwd: string = process.cwd(), userHome: string = homedir()): PlannedSource {
-  // A remote custom source stays a URL: resolving it as a path would mangle it, and whether it
-  // exists is only knowable by cloning, which planning must not do.
   const remote = state.sourceMode === "custom" && isRemoteSource(state.customSource);
   const sourceDir = remote
     ? state.customSource
@@ -40,12 +31,7 @@ export function planSource(state: TuiState, cwd: string = process.cwd(), userHom
         : join(cwd, ULIS_SOURCE_DIRNAME);
 
   const destBase =
-    state.destinationMode === "global"
-      ? userHome
-      : // A clone lives in a temp dir with no meaningful parent, so a remote source installs to cwd.
-        state.sourceMode === "custom" && !remote
-        ? dirname(sourceDir)
-        : cwd;
+    state.destinationMode === "global" ? userHome : state.sourceMode === "custom" && !remote ? dirname(sourceDir) : cwd;
 
   return {
     sourceDir,
@@ -70,23 +56,13 @@ export function selectedPresets(state: TuiState): readonly ResolvedPreset[] {
   });
 }
 
-/**
- * The preset ref to clone at action time, when the custom preset location is a URL rather than a
- * directory to scan. Resolution goes through `resolvePresets`, same as the CLI.
- */
 export function remotePresetRef(state: TuiState): string | undefined {
-  // Scoped to the flow it was entered in: a ref left over from the presets-only flow must not
-  // silently attach itself to an unrelated custom-base install.
+  // Only in the flow it was entered in: a leftover ref must not attach to another install.
   return state.flow === "presetsOnly" && state.presetSourceMode === "custom" && isRemoteSource(state.customPresetSource)
     ? state.customPresetSource
     : undefined;
 }
 
-/**
- * Identity of everything that determines which remote commands will run. A review is only valid
- * for the exact settings it was generated from; if any of these change, the displayed commands may
- * no longer match what would execute, so the run must be refused until it is reviewed again.
- */
 export function reviewFingerprint(
   state: TuiState,
   action: "install" | "presetInstall",
@@ -101,8 +77,7 @@ export function reviewFingerprint(
     plan.destBase,
     plan.globalInstall,
     remotePresetRef(state) ?? "",
-    // Order is part of the identity: presets merge in selection order, so the same set toggled in a
-    // different order can run different extension commands.
+    // Order matters: presets merge in selection order, which can change the extension commands.
     selectedPresets(state).map((preset) => preset.dir),
     [...state.platforms].sort(),
     state.presetInstallExtensions,
@@ -113,11 +88,6 @@ export function reviewFingerprint(
   ]);
 }
 
-/**
- * True when the run has something to install: a locally selected preset, or a remote ref that will
- * become one once cloned. A remote ref has no `PresetListEntry` until it is fetched, so guards that
- * only count `selectedPresets` would reject it as "nothing selected".
- */
 export function hasPresetSelection(state: TuiState): boolean {
   return selectedPresets(state).length > 0 || remotePresetRef(state) != null;
 }
@@ -175,8 +145,6 @@ export function toggleAllPlatformSelections(selected: readonly Platform[]): Plat
 }
 
 export function rememberCustomSource(recent: readonly string[], value: string): string[] {
-  // Recents are persisted and rendered, so a pasted password must never enter this list. The
-  // credentialed value stays only in `state.customSource`, where the clone reads it.
   const normalized = redactUserinfo(value.trim());
   if (!normalized) return [...recent];
   return [normalized, ...recent.filter((entry) => entry !== normalized)].slice(0, 3);
@@ -184,7 +152,6 @@ export function rememberCustomSource(recent: readonly string[], value: string): 
 
 export function normalizeCustomSourceInput(value: string, cwd: string = process.cwd()): string {
   const trimmed = value.trim();
-  // A URL is not a path: no resolve(), and no `.ulis/` child probe.
   if (isRemoteSource(trimmed)) return trimmed;
   const source = resolve(cwd, trimmed);
   if (basename(source) === ULIS_SOURCE_DIRNAME) return source;

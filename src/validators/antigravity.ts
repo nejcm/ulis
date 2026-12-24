@@ -8,7 +8,6 @@ import { mapTools } from "../utils/tool-mapper.js";
 
 const RULE_TRUNCATION_BYTES = 24_000;
 
-/** Antigravity grants a subagent only the listed tools, so a dropped capability is lost at runtime. */
 export function validateAntigravityAgentTools(agents: readonly ParsedAgent[]): Diagnostic[] {
   const diags: Diagnostic[] = [];
   for (const agent of enabledAgentsFor(agents, "antigravity")) {
@@ -32,7 +31,6 @@ export function validateAntigravityAgentTools(agents: readonly ParsedAgent[]): D
   return diags;
 }
 
-/** Antigravity truncates a rule file past 24,000 bytes. */
 export function validateAntigravityRuleSize(rules: readonly ParsedRule[]): Diagnostic[] {
   return enabledRulesFor(rules, "antigravity")
     .map((rule) => ({ rule, bytes: Buffer.byteLength(buildTriggerRuleArtifact(rule).contents) }))

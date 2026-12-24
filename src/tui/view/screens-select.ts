@@ -1,13 +1,3 @@
-/**
- * The multi-select/toggle picker screens - `presetsView` (checkbox list of presets, plus its
- * `presetSourceHeading` grouping labels) and `platformsView` (checkbox list of platforms) - and
- * `missingSourceView`, the recovery screen shown when the plan's chosen source doesn't exist.
- * Grouping rule: this file owns "choose zero or more of these" and "the source picked one screen
- * over doesn't exist" screens. The plan's single-choice source-path screens
- * (`sourceView`/`customSourceView`/`customPresetSourceView`) are in `./screens-plan.ts` instead -
- * check there if a screen you expected here isn't. Depends on `./types.js` and `./primitives.js`
- * only; does not import `./screens-plan.ts` or `./screens-review.ts`.
- */
 import { PLATFORM_DESCRIPTIONS, PLATFORM_LABELS, PLATFORMS } from "../../platforms.js";
 import { redactUserinfo } from "../../utils/redact.js";
 import {

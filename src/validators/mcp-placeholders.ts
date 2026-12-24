@@ -5,7 +5,6 @@ import type { Diagnostic } from "../types.js";
 
 const PLACEHOLDER = /\$\{(\w+)\}/g;
 
-/** Antigravity writes `${VAR}` verbatim, so each placeholder bound for it gets a warning naming the variable only. */
 export function validateMcpPlaceholders(mcp: McpConfig): Diagnostic[] {
   const diags: Diagnostic[] = [];
   for (const [name, server] of Object.entries(mcp.servers)) {
@@ -34,7 +33,6 @@ export function validateMcpPlaceholders(mcp: McpConfig): Diagnostic[] {
   return diags;
 }
 
-/** Antigravity types agent `mcpServers` as undocumented objects, so canonical references are not emitted. */
 export function validateAntigravityAgentMcp(agents: readonly ParsedAgent[]): Diagnostic[] {
   return enabledAgentsFor(agents, "antigravity")
     .filter((agent) => agent.frontmatter.mcpServers?.length && !agent.frontmatter.platforms?.antigravity?.mcpServers)

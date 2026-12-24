@@ -11,9 +11,7 @@ export const CommandFrontmatterSchema = z
   .object({
     description: z.string(),
     model: ModelSchema.optional(),
-    // Which agent executes this command (opencode)
     agent: z.string().optional(),
-    // Force subagent invocation (opencode)
     subtask: z.boolean().optional(),
     platforms: z
       .object({

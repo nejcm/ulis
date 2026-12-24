@@ -108,8 +108,6 @@ describe("preserved native config registry", () => {
         targetPath: join("root", "project", ".mcp.json"),
         preservedPaths: [["mcpServers"]],
         mcpKey: "mcpServers",
-        // Project install: target is `<cwd>/.mcp.json`; ULIS merges with existing
-        // mcpServers (file-owned mode).
         ownership: "file",
       },
       {
@@ -199,8 +197,6 @@ describe("preserved native config registry", () => {
   });
 
   it("enables full overlay only for global .claude.json installs", () => {
-    // When destBase === userHome (global install), the target is `~/.claude.json`
-    // and generated values overlay the complete existing object.
     const globalContext = {
       outputDir: join("root", ".ulis", "generated"),
       destBase: join("root", "home"),
@@ -260,10 +256,6 @@ describe("capturePreservedNativeConfigs", () => {
 });
 
 describe("writePreservedNativeConfigs", () => {
-  // These are the platforms' real config files - the MCP servers and hooks a host agent acts on.
-  // Every write below went through `writeFile`/`cpSync`, which follow a symlink at the destination,
-  // so a link planted at `opencode.json` turned the install into a write to wherever it pointed.
-  // Each case is one of the three branches that writes the target.
   for (const [branch, plant] of [
     ["copies generated config", (root: string) => write(join(root, "generated", "config.json"), '{"generated":true}')],
     ["writes preserved-only config", () => {}],
@@ -290,7 +282,6 @@ describe("writePreservedNativeConfigs", () => {
         thrown = error;
       }
 
-      // Thrown as itself, not wrapped: the install path surfaces this message to the user verbatim.
       expect(thrown).toBeInstanceOf(UnsafeNativeConfigPathError);
       expect((thrown as Error).message).toBe(
         `Refusing to write through a symbolic link: ${targetPath}. Remove it, or point it somewhere ULIS is installing to.`,
@@ -300,9 +291,6 @@ describe("writePreservedNativeConfigs", () => {
     });
   }
 
-  // Round three covered the three branches that write and none of the four that do not. A refusal
-  // that holds only where the author was looking is not a refusal, so every branch is named here:
-  // the removal, the two no-ops, and the TOML overlay write.
   it("refuses to delete a symlinked target when generated and preserved config are absent", () => {
     const root = createTempRoot();
     const victimPath = join(root, "outside", "victim.json");
@@ -364,8 +352,6 @@ describe("writePreservedNativeConfigs", () => {
     expect(readFileSync(victimPath, "utf-8")).toBe("victim = true\n");
   });
 
-  // These files carry MCP server definitions and the environment values handed to them. Replacing
-  // one must not hand a `0600` config to every local user by recreating it at the default mode.
   for (const [branch, plant, preserved] of [
     ["merges preserved with generated", true, { keep: { existing: true } }],
     ["copies generated config", true, undefined],
@@ -384,8 +370,6 @@ describe("writePreservedNativeConfigs", () => {
     });
   }
 
-  // Round four asserted the existing-target branch only, and the fix for it displaced a new bug onto
-  // the branch where the target does not exist yet. Both are pinned here, per writer.
   for (const [branch, plant, preserved] of [
     ["merges preserved with generated", true, { keep: { existing: true } }],
     ["copies generated config", true, undefined],
@@ -399,8 +383,6 @@ describe("writePreservedNativeConfigs", () => {
         write(generatedPath, '{"generated":true}');
         chmodSync(generatedPath, 0o600);
       }
-      // No target file: nothing to inherit from, so a verbatim copy has to carry the generated
-      // file's mode across, and a serialised write gets whatever a plain write would have made.
       const referencePath = join(root, "reference.json");
       write(referencePath, "{}");
       const expected = plant && preserved === undefined ? "600" : (statSync(referencePath).mode & 0o777).toString(8);

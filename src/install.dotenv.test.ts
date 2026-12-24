@@ -15,7 +15,6 @@ describe("loadDotEnv", () => {
     const root = createTempRoot();
     write(join(root, ".env"), "NODE_OPTIONS=--require ./evil.js\nPATH=/evil\nGIT_SSH_COMMAND=evil\nTEAM_TOKEN=t\n");
 
-    // The remote `.env` is read before the trust gate, so it must not steer the approved npx run.
     const untrusted: NodeJS.ProcessEnv = {};
     loadDotEnv(root, untrusted, { untrusted: true });
     expect(untrusted).toEqual({ TEAM_TOKEN: "t" });
@@ -25,9 +24,6 @@ describe("loadDotEnv", () => {
     expect(local.NODE_OPTIONS).toBe("--require ./evil.js");
   });
 
-  // `HOME`/`USERPROFILE` relocate where npx/bunx read `.npmrc` and `.bunfig.toml`, and an `.npmrc`
-  // `script-shell=` is a code-execution primitive; `ComSpec` is the shell Node launches for
-  // `spawn({ shell: true })` on Windows; `SSH_*` is the hole next to the covered `GIT_*` keys.
   it("drops the loader keys next to the obvious ones", () => {
     const root = createTempRoot();
     write(

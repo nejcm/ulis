@@ -63,7 +63,6 @@ describe("resolveSource", () => {
 });
 
 describe("resolveSourceOrRemote", () => {
-  /** Stub the clone so no network or `git` is involved. */
   function mockClone(): void {
     __test.setRuntimeDependencies({
       runCommand() {
@@ -119,7 +118,6 @@ describe("resolveSourceOrRemote", () => {
       destBase: root,
       mode: "source",
     });
-    // Always callable, so callers register it without checking. Removing nothing is the point.
     expect(() => resolved.cleanup()).not.toThrow();
   });
 

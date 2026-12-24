@@ -76,8 +76,6 @@ platforms:
 Duplicate skill for test.`,
     );
 
-    // This path intentionally exercises the failing analysis path; parse or validation
-    // failures are both acceptable so long as no generated files are written.
     expect(() => analyzeProject({ sourceDir, logger: silentLogger })).toThrow("No files written.");
     expect(existsSync(join(sourceDir, "generated"))).toBe(false);
   });

@@ -1,7 +1,3 @@
-// handleTuiKey: source/destination defaults, plan-action routing (validate/install/build),
-// missing-source recovery, the platform-toggle screen, plan-destination toggles, and result-screen
-// cleanup. Includes "refuses a build against a remote source" (physically sits in the review block
-// in the pre-split file, but is a plan-screen build-routing test, not a review-screen test).
 import { afterEach, describe, expect, it } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -186,7 +182,6 @@ describe("tui keys", () => {
     state.customSource = "https://user:s3cret@github.com/o/r";
     state.cursor = planCursor(state, "build");
 
-    // The child would only ever receive the credentialed URL and print `build`'s own refusal.
     expect(handleTuiKey(state, "enter")).toEqual({ type: "none" });
     expect(state.notice).toContain("remote source");
     expect(state.screen).toBe("plan");

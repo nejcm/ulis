@@ -3,10 +3,6 @@ import type { ParsedProject } from "../parsers/index.js";
 import { mergeSkillsConfigs } from "../parsers/skills.js";
 import type { McpConfig, PermissionsConfig } from "../schema.js";
 
-/**
- * Deduplicate an array of items by a string key. When duplicates exist, the
- * last occurrence wins (so base project entries survive over preset entries).
- */
 function deduplicateByName<T extends { name: string }>(items: readonly T[]): readonly T[] {
   const seen = new Map<string, T>();
   for (const item of items) {
@@ -23,10 +19,6 @@ function mergeMcp(configs: readonly McpConfig[]): McpConfig {
   return { servers };
 }
 
-/**
- * Deduplicate a list while preserving first-occurrence order, so a single
- * source repeating an entry doesn't produce duplicate rule strings.
- */
 function dedupeList(items: readonly string[] | undefined): string[] | undefined {
   if (items === undefined) return undefined;
   return [...new Set(items)];
@@ -36,14 +28,6 @@ function mergePermissions(configs: readonly (PermissionsConfig | undefined)[]): 
   const defined = configs.filter((c): c is NonNullable<PermissionsConfig> => c != null);
   if (defined.length === 0) return undefined;
 
-  // Base-wins override for every field, including the allow/deny/ask/allowlist
-  // lists: a layer that declares a list field replaces the value inherited
-  // from lower layers outright (no append), and a layer that omits the field
-  // leaves the inherited value untouched. The `{...a, ...b}` spread already
-  // gives this for free — Zod omits undeclared optional keys rather than
-  // setting them to `undefined` — but the list fields are spread out
-  // explicitly below so "declared empty clears it, declaring dedupes it" is
-  // visible in the code instead of relying on that spread behavior silently.
   const result: NonNullable<PermissionsConfig> = {};
 
   for (const config of defined) {
@@ -79,11 +63,7 @@ function mergePermissions(configs: readonly (PermissionsConfig | undefined)[]): 
   return result;
 }
 
-/**
- * Merge an ordered list of ParsedProject objects. Later entries win for
- * scalars; arrays are deduplicated by name with the last occurrence winning.
- * Intended merge order: [preset0, preset1, ..., base] so the base always wins.
- */
+// Later entries win, so callers must pass the base project last.
 export function mergeProjects(projects: readonly ParsedProject[]): ParsedProject {
   if (projects.length === 0) throw new Error("mergeProjects requires at least one project");
   if (projects.length === 1) return projects[0]!;
@@ -100,10 +80,7 @@ export function mergeProjects(projects: readonly ParsedProject[]): ParsedProject
     rules: deduplicateByName(allRules),
     mcp: mergeMcp(projects.map((p) => p.mcp)),
     permissions: mergePermissions(projects.map((p) => p.permissions)),
-    // Reuse the install-path mergers rather than re-deriving the semantics here: install builds the
-    // same two configs directly from the loaders, and the two paths must not diverge. These merge
-    // per-entry by identity (key ?? name), base-wins on conflict — see mergeSkillsConfigs/
-    // mergeExtensionsConfigs for the full rationale.
+    // The install path builds these two configs with the same mergers; the two must not diverge.
     skillsConfig: mergeSkillsConfigs(projects.map((p) => p.skillsConfig)),
     extensionsConfig: mergeExtensionsConfigs(projects.map((p) => p.extensionsConfig)),
     ulisConfig: base.ulisConfig,

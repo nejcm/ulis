@@ -11,9 +11,6 @@ afterEach(() => {
   cleanupInstallTempRoots();
 });
 
-// runInstall: OpenCode root-entry pruning/sweep and destination symlink safety for root writes.
-// The first test ("backs up the ownership manifest...") is generic Claude backup-before-prune
-// coverage, not OpenCode-specific.
 describe("runInstall", () => {
   it("backs up the ownership manifest and stale entries before pruning", async () => {
     const root = createTempRoot();
@@ -181,9 +178,6 @@ describe("runInstall", () => {
     expect(read(join(projectDir, ".opencode", "commands", "old.md"))).toBe("Old command.\n");
   });
 
-  // The sweep records what a previous install wrote. A directory it wrote may since have gained
-  // files the user put there, which were never ULIS's to remove - so the sweep has to work at the
-  // granularity it records, not remove the whole subtree by name.
   it("sweeps only the files a previous install wrote into an OpenCode root directory", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
@@ -213,8 +207,6 @@ describe("runInstall", () => {
     expect(existsSync(join(projectDir, ".opencode", "commands", "old.md"))).toBe(false);
   });
 
-  // The copy pass has the same problem from the other side: replacing a generated root directory
-  // wholesale removes whatever the user added next to its files.
   it("merges a regenerated root directory instead of replacing the destination's", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
@@ -241,10 +233,6 @@ describe("runInstall", () => {
     expect(read(join(projectDir, ".opencode", "commands", "old.md"))).toBe("Old command.\n");
   });
 
-  // Merging into an existing destination directory means the copy now walks a tree the user
-  // controls. `cpSync` follows a symlink it finds there, so a link planted anywhere below the
-  // platform root would relocate the write outside it - the write-side twin of the traversal the
-  // sweep refuses. Replacing the link is safe: `rmSync` removes the link, never its target.
   it("refuses to write through a nested symlink in the destination", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
@@ -275,9 +263,6 @@ describe("runInstall", () => {
     expect(read(join(projectDir, ".opencode", "commands", "keep.md"))).toBe("Keep.\n");
   });
 
-  // Case-folding the managed-path comparison makes a case-only rename look like the same entry, so
-  // the sweep skips the old file while the copy writes the new one beside it - and on a
-  // case-sensitive filesystem the stale command stays live in the destination.
   it("prunes a root entry renamed by case alone", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
@@ -311,10 +296,6 @@ describe("runInstall", () => {
     ]);
   });
 
-  // Ownership is rewritten at the end of every install, so a sweep that cannot see a recorded path
-  // must not conclude the path is gone. Treating an inspection failure as "not there" skips the
-  // stale file *and* drops it from the new manifest, which turns a live managed command into one
-  // nothing will ever clean up again - fail-open, on the deletion path, permanently.
   it("aborts rather than disowning a root entry it cannot inspect", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");
@@ -353,15 +334,10 @@ describe("runInstall", () => {
 
     expect(thrown).toBeInstanceOf(InstallError);
     expect((thrown as Error).message).toBe(`Failed to inspect managed path: ${join(installedCommands, "old.md")}`);
-    // The point of aborting: ownership still names the file, so a later install can still remove it.
     expect(JSON.parse(read(manifestPath)).rootEntries).toEqual(["commands/old.md", "AGENTS.md"]);
     expect(read(join(installedCommands, "old.md"))).toBe("Old command.\n");
   });
 
-  // The identity fallback exists for one thing: a case-insensitive destination, where two spellings
-  // are one directory entry. A symlink resolves to the same `realpath` without being the same entry,
-  // so accepting it there preserves the stale file, lets the copy replace the link, and then drops
-  // the old path from the manifest - leaving a live file nothing owns.
   it("does not treat a symlinked alias as the entry it points at", async () => {
     const root = createTempRoot();
     const sourceDir = join(root, ".ulis");

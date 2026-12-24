@@ -2,12 +2,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/**
- * Renders a deterministic ULIS TUI frame to `tui.svg` for the README.
- *
- * Run with Bun (`bun src/tui/gen-tui-screenshot.ts`) — OpenTUI's renderer only
- * initializes under Bun's FFI.
- */
 import { createTestRenderer } from "@opentui/core/testing";
 
 import { TuiController } from "./controller.js";
@@ -48,7 +42,6 @@ async function main(): Promise<void> {
     controller.render();
     await setup.renderOnce();
 
-    // Start -> "Update this project" -> the editable plan.
     await setup.mockInput.pressKeys(["RETURN"], 60);
     controller.render();
     await setup.renderOnce();
@@ -75,8 +68,7 @@ async function main(): Promise<void> {
         }
         if (span.text.trim() !== "") {
           const weight = span.attributes & 1 ? ' font-weight="700"' : "";
-          // `textLength` pins every span to its terminal column regardless of the
-          // monospace font the viewer happens to have.
+          // `textLength` pins each span to its column, whatever monospace font the viewer has.
           parts.push(
             `<text x="${x.toFixed(1)}" y="${(y + CELL_HEIGHT - 5).toFixed(1)}" fill="${hex(span.fg)}" xml:space="preserve" textLength="${(span.width * CELL_WIDTH).toFixed(1)}" lengthAdjust="spacingAndGlyphs"${weight}>${escapeXml(span.text)}</text>`,
           );
