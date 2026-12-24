@@ -56,15 +56,26 @@ describe("CLI command dispatch", () => {
 });
 
 describe("CLI prototype options", () => {
-  it.each(["--__proto__.x=1", "--constructor.prototype.x=1", "--source.__proto__.x=1", "--prototype=1"])(
-    "rejects %s as an unknown option",
-    (option) => {
-      const result = runCli(["build", "--source", createExampleSource(), option]);
+  it.each([
+    "--__proto__.x=1",
+    "--constructor.prototype.x=1",
+    "--source.__proto__.x=1",
+    "--prototype=1",
+    "--no-__proto__.x",
+    "--no-prototype",
+  ])("rejects %s as an unknown option", (option) => {
+    const result = runCli(["build", "--source", createExampleSource(), option]);
 
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(`Unknown option \`${option.split("=")[0]}\``);
-    },
-  );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`Unknown option \`${option.split("=")[0]}\``);
+  });
+
+  it("rejects a negated prototype option behind a single dash", () => {
+    const result = runCli(["build", "--source", createExampleSource(), "-no-__proto__.x"]);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Unknown option `--no-__proto__.x`");
+  });
 });
 
 describe("CLI help and version flags", () => {

@@ -66,8 +66,8 @@ function parseRunner(value: unknown): "npx" | "bunx" | undefined {
 function rejectPrototypeOptions(argv: readonly string[]): void {
   for (const arg of argv) {
     if (arg === "--") return;
-    const name = /^--(?!-)([^=]+)/.exec(arg)?.[1] ?? "";
-    if (/(?:^|\.)(?:__proto__|prototype)(?:\.|$)/.test(name)) throw new Error(`Unknown option \`--${name}\``);
+    const name = /^-+([^=]+)/.exec(arg)?.[1] ?? "";
+    if (/(?:^(?:no-)?|\.)(?:__proto__|prototype)(?:\.|$)/.test(name)) throw new Error(`Unknown option \`--${name}\``);
   }
 }
 
