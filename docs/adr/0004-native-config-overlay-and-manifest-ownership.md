@@ -8,6 +8,10 @@ Deletion is scoped by a versioned `.ulis-manifest.json` in each platform config 
 
 The first manifest-aware install adopts the current generated set without trying to identify historical files. `--no-prune` keeps stale tracked entries but replaces the manifest with the current set, intentionally making them unmanaged.
 
+Install never writes, deletes or changes permissions through a symbolic link below a config root, since a planted link would move the effect outside it. It creates files exclusively or renames a finished sibling over the target, deletes managed root entries one by one without recursion, and stops when it cannot inspect a path. A symlink where a native config belongs is refused rather than replaced, because it is often a dotfile manager's. One gap is accepted: a process that can already write to the config root could swap a parent directory between the check and the write, and Node has no `openat` to close that.
+
+An install that fails partway records only the entries it wrote, so a later prune cannot delete a user file the copy never reached.
+
 ## Considered Options
 
 - **Manifest tracks only agents and local skills; native config values never enter it.** This was the original decision. Dropped because removal leaked in both directions: a rule removed or renamed in the source stayed installed and active with no way for a later install to prune it, and an MCP server ULIS generated and later removed was merged straight back from the preserved native config. Recording root files and MCP server names closes both while leaving unmanaged entries untouched.

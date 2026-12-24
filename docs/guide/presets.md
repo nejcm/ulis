@@ -12,6 +12,7 @@ For merge mechanics in the architecture doc, see [Specification §2.2](/SPEC#pre
 
 - Presets use the **same on-disk layout** as a normal source tree: `agents/`, `skills/`, `mcp.yaml`, `raw/`, and so on ([Source Layout](/guide/source-layout)).
 - They are merged **before** the base source, in the order you pass them. **The base wins** when the same agent, skill, or config key conflicts.
+- In `skills.yaml` and `extensions.yaml`, an entry replaces an earlier one with the same `key` (or `name` when it has no `key`). A later layer cannot remove an entry.
 - Multiple presets merge **left to right** (`--preset a,b,c` → `a`, then `b`, then `c`, then base).
 - Preset-only install merges only the selected presets and does not read a project/global source.
 
