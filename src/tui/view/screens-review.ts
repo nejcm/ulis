@@ -49,14 +49,12 @@ function remoteCommandRows(state: TuiState): ViewRow[] {
       text: "The remote entries below run during install, run later inside your agent, or widen what it may run without asking.",
       tone: "warn",
     },
-    ...state.remoteCommands.map(
-      (command): ViewRow => ({
-        kind: "text",
-        text: `  ${sanitizeConsentText(command)}`,
-        tone: "muted",
-        consent: "command",
-      }),
-    ),
+    ...state.remoteCommands.map((command): ViewRow => ({
+      kind: "text",
+      text: `  ${sanitizeConsentText(command)}`,
+      tone: "muted",
+      consent: "command",
+    })),
   ];
 }
 

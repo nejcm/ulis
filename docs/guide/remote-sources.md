@@ -78,7 +78,7 @@ Notes on how the gate behaves:
 - On Windows, a skill or extension argument containing a **shell metacharacter or a space** is refused rather than escaped, because the preview would otherwise show one argument where two would run.
 - **The gate can't be skipped across runs.** `ulis build --preset <url>` writes a provenance marker inside each
   generated platform directory, recording the remote sources for that output. A later `ulis install
---skip-rebuild` reads the selected platforms' markers. If any marker names a remote source and this run resolved
+  --skip-rebuild` reads the selected platforms' markers. If any marker names a remote source and this run resolved
   no remote preset of its own, install refuses instead of deploying that tree unreviewed. There is no clone left
   to preview, and skipping the rebuild also skips the gate. Re-run `ulis install --preset <url>` so the source is
   resolved and reviewed again. A local build replaces each targeted platform directory without a marker, while
