@@ -17,7 +17,7 @@ YAML frontmatter of a file under `agents/`.
 | ----- | ---- | -------- | ------- | ----------- | ----------- |
 | `name` | `string` |  |  | length 1–64, pattern `^(?!-)(?!.*--)(?!.*-$)[a-z0-9-]+$` |  |
 | `description` | `string` | ✓ |  |  |  |
-| `model` | `string` — one of 69 values \| `string` |  |  |  |  |
+| `model` | `string` — one of 63 values \| `string` |  |  |  |  |
 | `temperature` | `number` |  |  | ≥ 0, ≤ 1 |  |
 | `effort` | `"low"` \| `"medium"` \| `"high"` \| `"max"` |  |  |  |  |
 | `tools` | `object` \| `string` | ✓ |  |  |  |
@@ -56,7 +56,7 @@ YAML frontmatter of a file under `agents/`.
 | `platforms` | `object` |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;`claude` | `object` |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`enabled` | `boolean` |  | `true` |  |  |
-| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`model` | `string` — one of 25 values \| `string` |  |  |  |  |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`model` | `string` — one of 15 values \| `string` |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`permissionMode` | `"default"` \| `"auto"` \| `"acceptEdits"` \| `"dontAsk"` \| `"bypassPermissions"` \| `"plan"` |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`disallowedTools` | `string`[] |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`initialPrompt` | `string` |  |  |  |  |
@@ -138,7 +138,7 @@ YAML frontmatter of `skills/<name>/SKILL.md`.
 | `userInvocable` | `boolean` |  | `true` |  |  |
 | `allowModelInvocation` | `boolean` |  | `true` |  |  |
 | `allowImplicitInvocation` | `boolean` |  | `true` |  |  |
-| `model` | `string` — one of 69 values \| `string` |  |  |  |  |
+| `model` | `string` — one of 63 values \| `string` |  |  |  |  |
 | `effort` | `"low"` \| `"medium"` \| `"high"` \| `"max"` |  |  |  |  |
 | `isolation` | `"fork"` \| `"none"` |  |  |  |  |
 | `tools` | `object` \| `string` |  |  |  |  |
@@ -158,7 +158,7 @@ YAML frontmatter of `skills/<name>/SKILL.md`.
 | `platforms` | `object` |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;`claude` | `object` |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`enabled` | `boolean` |  | `true` |  |  |
-| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`model` | `string` — one of 25 values \| `string` |  |  |  |  |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`model` | `string` — one of 15 values \| `string` |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`shell` | `"bash"` \| `"powershell"` |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;`opencode` | `object` |  |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`enabled` | `boolean` |  | `true` |  |  |
