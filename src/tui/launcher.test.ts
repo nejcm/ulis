@@ -241,7 +241,7 @@ describe("Node CLI isolation", () => {
     const { readFileSync } = await import("node:fs");
     const source = readFileSync(join(import.meta.dir, "..", "commands", "tui.ts"), "utf-8");
 
-    // A computed specifier keeps esbuild from inlining the TUI into dist/cli.js.
+    // A computed specifier keeps the bundler from inlining the TUI into dist/cli.js.
     expect(source).toContain("await import(pathToFileURL(entrypoint).href)");
     expect(source).not.toMatch(/^import .*from "\.\.\/tui\.js"/mu);
   });

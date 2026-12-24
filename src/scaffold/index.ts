@@ -1,4 +1,4 @@
-// Inlined so templates survive the tsup bundle without asset copying.
+// Inlined so templates survive bundling without asset copying.
 
 const CONFIG_TEMPLATE = `# yaml-language-server: $schema={{schemaBase}}/config.schema.json
 

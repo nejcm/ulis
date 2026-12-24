@@ -307,10 +307,10 @@ bun run build      # bundles dist/cli.js + regenerates dist/schemas + schemas/ (
 
 | Script                   | Purpose                                                                      |
 | ------------------------ | ---------------------------------------------------------------------------- |
-| `bun run build`          | Bundle CLI (`tsup`) and regenerate JSON schemas                              |
+| `bun run build`          | Bundle CLI (`bun build`) and regenerate JSON schemas                         |
 | `bun run dev`            | Run `ulis build` against the `example/` directory                            |
 | `bun run dev:install`    | Run `ulis install` against a temp copy of `example/` (never the repo itself) |
-| `bun run ulis <args>`    | Run the CLI from source (`tsx src/cli.ts …`)                                 |
+| `bun run ulis <args>`    | Run the CLI from source (`bun src/cli.ts …`)                                 |
 | `bun run tui`            | Launch the interactive TUI from source (Bun only)                            |
 | `bun run gen:screenshot` | Regenerate `tui.svg` from a deterministic OpenTUI frame                      |
 | `bun run test`           | Run the unit + integration suite                                             |

@@ -3,7 +3,6 @@ import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from "
 import { join, resolve } from "node:path";
 
 import { PLATFORM_LABELS, PLATFORMS } from "../src/platforms.js";
-import tsupConfig from "../tsup.config.js";
 import { GOLDEN_ARTIFACTS } from "./golden-artifacts.js";
 
 const root = join(import.meta.dirname, "..");
@@ -12,6 +11,7 @@ const pkg = JSON.parse(read("package.json")) as {
   description: string;
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
+  scripts: Record<string, string>;
 };
 
 const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*$/gm, "");
@@ -92,9 +92,19 @@ describe("dependencies", () => {
 });
 
 describe("bundle", () => {
-  it("keeps @opentui/core external in every tsup entry", () => {
-    const entries = Array.isArray(tsupConfig) ? tsupConfig : [tsupConfig];
-    for (const entry of entries as { external?: string[] }[]) expect(entry.external).toContain("@opentui/core");
+  it.each(["build:cli", "build:tui"])("%s keeps packages external", (script) => {
+    expect(pkg.scripts[script]).toContain("--packages external");
+  });
+
+  // External means never bundled, so an imported devDependency would be missing for users.
+  it("src imports only runtime dependencies", () => {
+    const scanner = new Bun.Transpiler({ loader: "ts" });
+    const packages = sourceFiles("src")
+      .flatMap((file) => scanner.scanImports(read(file)))
+      .map(({ path }) => path)
+      .filter((path) => !/^(?:\.|node:|bun:)/.test(path))
+      .map((path) => path.split("/", path.startsWith("@") ? 2 : 1).join("/"));
+    expect([...new Set(packages)].sort()).toEqual(Object.keys(pkg.dependencies).sort());
   });
 });
 
