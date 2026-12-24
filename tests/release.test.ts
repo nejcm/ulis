@@ -1,20 +1,37 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
 const script = join(import.meta.dirname, "..", "scripts", "release.ts");
 const npm = Bun.which("npm");
+setDefaultTimeout(30_000);
 
-// The fake npm logs its arguments, runs `version` for real and never publishes.
+// `version` and `pack` are real; the registry is a folder holding one integrity file per version.
+const fakeNpm = (dir: string) => `#!/bin/sh
+echo "$@" >> "${dir}/npm.log"
+case "$1" in
+  ping) exit "\${PING_EXIT:-0}" ;;
+  whoami) exit "\${WHOAMI_EXIT:-0}" ;;
+  view) [ -z "$VIEW_DOWN" ] && cat "${dir}/registry/$2" 2>/dev/null; exit 0 ;;
+  publish)
+    id=$(node -p 'const p = require("./package.json"); p.name + "@" + p.version')
+    [ -e "${dir}/registry/$id" ] || [ "$PUBLISH" = rejected ] && exit 1
+    "${npm}" pack --dry-run --json | sed -n 's/.*"integrity": "\\(.*\\)".*/\\1/p' > "${dir}/registry/$id"
+    [ -n "$MOVE_MASTER" ] && git -C "${dir}/other" commit -q --allow-empty -m "$MOVE_MASTER" && git -C "${dir}/other" push -q
+    [ "$PUBLISH" != lost ] ;;
+  *) exec "${npm}" "$@" ;;
+esac
+`;
+
 describe.skipIf(process.platform === "win32" || !npm)("release script", () => {
   let dir: string;
   let repo: string;
   let remote: string;
   let env: Record<string, string>;
 
-  function sh(cmd: string[], cwd = repo) {
-    const result = Bun.spawnSync(cmd, { cwd, env, stdout: "pipe", stderr: "pipe" });
+  function sh(cmd: string[], cwd = repo, extra: Record<string, string> = {}) {
+    const result = Bun.spawnSync(cmd, { cwd, env: { ...env, ...extra }, stdout: "pipe", stderr: "pipe" });
     return { code: result.exitCode, out: `${result.stdout}${result.stderr}`.trim() };
   }
   function git(...args: string[]): string {
@@ -23,21 +40,37 @@ describe.skipIf(process.platform === "win32" || !npm)("release script", () => {
     return out;
   }
   const commit = (message: string) => git("commit", "--allow-empty", "-m", message);
-  const release = () => sh([process.execPath, script]);
+  /** Pushes, then releases from a fresh clone like a CI run does. */
+  function pushAndRelease(message?: string) {
+    if (message) commit(message);
+    git("push");
+    return nextRun();
+  }
+  function nextRun(extra: Record<string, string> = {}) {
+    rmSync(join(dir, "npm.log"), { force: true });
+    rmSync(repo, { recursive: true, force: true });
+    sh(["git", "clone", "-q", remote, repo], dir);
+    return sh([process.execPath, script], repo, extra);
+  }
   const npmCalls = () => (existsSync(join(dir, "npm.log")) ? readFileSync(join(dir, "npm.log"), "utf8") : "");
-  const remoteRefs = () => git("ls-remote", remote);
+  const published = () =>
+    sh(["ls", join(dir, "registry")])
+      .out.split("\n")
+      .filter(Boolean);
+  const onMaster = (ref: string) =>
+    sh(["git", "--git-dir", remote, "merge-base", "--is-ancestor", ref, "master"]).code === 0;
+  const masterVersion = () =>
+    (JSON.parse(sh(["git", "--git-dir", remote, "show", "master:package.json"]).out) as { version: string }).version;
+  const remoteTags = () => sh(["git", "--git-dir", remote, "tag"]).out.split("\n");
+  const hook = (name: string, body: string) =>
+    writeFileSync(join(remote, "hooks", name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "ulis-release-"));
     repo = join(dir, "repo");
     remote = join(dir, "remote.git");
-    mkdirSync(join(dir, "bin"));
-    mkdirSync(repo);
-    writeFileSync(
-      join(dir, "bin", "npm"),
-      `#!/bin/sh\necho "$@" >> "${dir}/npm.log"\n[ "$1" = version ] && exec "${npm}" "$@"\nexit "$PUBLISH_EXIT"\n`,
-      { mode: 0o755 },
-    );
+    for (const name of ["bin", "registry", "repo"]) mkdirSync(join(dir, name));
+    writeFileSync(join(dir, "bin", "npm"), fakeNpm(dir), { mode: 0o755 });
     env = {
       PATH: [join(dir, "bin"), process.env.PATH].join(delimiter),
       HOME: dir,
@@ -48,55 +81,142 @@ describe.skipIf(process.platform === "win32" || !npm)("release script", () => {
       GIT_COMMITTER_EMAIL: "t@example.invalid",
       CI: "true",
       GITHUB_ACTIONS: "true",
-      PUBLISH_EXIT: "0",
     };
     sh(["git", "init", "--bare", "-b", "master", remote], dir);
     git("init", "-b", "master");
-    writeFileSync(join(repo, "package.json"), '{ "name": "fixture", "version": "1.0.0", "private": true }\n');
+    const manifest = { name: "fixture", version: "1.0.0", private: true, files: ["code.js"] };
+    writeFileSync(join(repo, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    writeFileSync(join(repo, "code.js"), "1\n");
     git("add", ".");
     commit("chore(release): 1.0.0");
     git("tag", "v1.0.0");
     git("remote", "add", "origin", remote);
     git("push", "-u", "origin", "master", "--tags");
+    sh(["git", "clone", "-q", remote, join(dir, "other")], dir);
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("versions, publishes with provenance, then pushes the commit and tag", () => {
-    commit("fix: a");
-    expect(release().code).toBe(0);
-    expect(npmCalls()).toBe("version patch --message chore(release): %s\npublish --provenance\n");
+  it("versions, publishes with provenance and pushes; a second run does nothing", () => {
+    expect(pushAndRelease("fix: a").code).toBe(0);
+    expect(npmCalls()).toContain("version patch --message chore(release): %s\npublish --provenance\n");
     expect(git("log", "-1", "--format=%s")).toBe("chore(release): 1.0.1");
-    expect(remoteRefs()).toContain(`${git("rev-parse", "HEAD")}\trefs/heads/master`);
-    expect(remoteRefs()).toContain("refs/tags/v1.0.1");
-  });
+    expect(onMaster("v1.0.1")).toBe(true);
 
-  it("does nothing without a release-worthy commit", () => {
-    commit("docs: a");
-    expect(release()).toMatchObject({ code: 0, out: expect.stringContaining("skipping publish") });
+    expect(nextRun()).toMatchObject({ code: 0, out: expect.stringContaining("skipping publish") });
     expect(npmCalls()).toBe("");
   });
 
-  it("undoes the version commit and tag when publishing fails", () => {
-    commit("feat: a");
-    const [head, refs] = [git("rev-parse", "HEAD"), remoteRefs()];
-    env.PUBLISH_EXIT = "1";
-    expect(release().code).toBe(1);
-    expect(npmCalls()).toContain("publish");
-    expect(git("rev-parse", "HEAD")).toBe(head);
-    expect(git("tag")).toBe("v1.0.0");
-    expect(git("status", "--porcelain")).toBe("");
-    expect(remoteRefs()).toBe(refs);
+  it("does nothing without a release-worthy commit", () => {
+    expect(pushAndRelease("docs: a")).toMatchObject({ code: 0, out: expect.stringContaining("skipping publish") });
+    expect(npmCalls()).toBe("");
   });
 
-  it("keeps an existing tag and does not publish when the version is taken", () => {
-    git("tag", "v1.0.1", "v1.0.0");
-    commit("fix: a");
+  it("undoes the version commit and tag when publishing fails, and the next run releases", () => {
+    env.PUBLISH = "rejected";
+    commit("feat: a");
     const head = git("rev-parse", "HEAD");
-    // Bumps are counted from the newest tag, so v1.0.1 must sit on the same commit as v1.0.0.
-    expect(release().code).toBe(1);
-    expect(npmCalls()).not.toContain("publish");
+    expect(pushAndRelease().code).toBe(1);
+    expect(npmCalls()).toContain("publish");
     expect(git("rev-parse", "HEAD")).toBe(head);
-    expect(git("tag")).toBe("v1.0.0\nv1.0.1");
+    expect(git("status", "--porcelain")).toBe("");
+    expect(git("tag")).toBe("v1.0.0");
+    expect(remoteTags()).toEqual(["v1.0.0"]);
+
+    expect(nextRun({ PUBLISH: "" }).code).toBe(0);
+    expect(onMaster("v1.1.0")).toBe(true);
+  });
+
+  it("carries on when npm reports a failure for an upload it accepted", () => {
+    env.PUBLISH = "lost";
+    expect(pushAndRelease("fix: a").code).toBe(0);
+    expect(onMaster("v1.0.1")).toBe(true);
+  });
+
+  it("recovers on the next run when an accepted upload could not be confirmed", () => {
+    env.PUBLISH = "lost";
+    commit("fix: a");
+    git("push");
+    expect(nextRun({ VIEW_DOWN: "1" }).code).toBe(1);
+    expect(remoteTags()).toEqual(["v1.0.0"]);
+
+    expect(nextRun().code).toBe(0);
+    expect(published()).toEqual(["fixture@1.0.1"]);
+    expect(onMaster("v1.0.1")).toBe(true);
+  });
+
+  it("refuses a version published from different code until package.json moves past it", () => {
+    writeFileSync(join(dir, "registry", "fixture@1.0.1"), "sha512-other\n");
+    expect(pushAndRelease("fix: a")).toMatchObject({ code: 1, out: expect.stringContaining("different contents") });
+    expect(remoteTags()).toEqual(["v1.0.0"]);
+
+    writeFileSync(
+      join(repo, "package.json"),
+      readFileSync(join(repo, "package.json"), "utf8").replace("1.0.0", "1.0.1"),
+    );
+    git("add", ".");
+    expect(pushAndRelease("chore: skip 1.0.1").code).toBe(0);
+    expect(published()).toEqual(["fixture@1.0.1", "fixture@1.0.2"]);
+    expect(onMaster("v1.0.2")).toBe(true);
+  });
+
+  it.each([
+    ["feat: b", ["fixture@1.0.1", "fixture@1.1.0"], "1.1.0"],
+    ["docs: b", ["fixture@1.0.1"], "1.0.1"],
+  ])("merges the release on the next run when master moved to `%s` meanwhile", (moved, versions, version) => {
+    commit("fix: a");
+    git("push");
+    sh(["git", "pull", "-q"], join(dir, "other"));
+    const first = nextRun({ MOVE_MASTER: moved });
+    expect(first).toMatchObject({ code: 0, out: expect.stringContaining("::warning::") });
+    expect(remoteTags()).toContain("v1.0.1");
+    expect(onMaster("v1.0.1")).toBe(false);
+
+    expect(nextRun().code).toBe(0);
+    expect(published()).toEqual(versions);
+    expect(masterVersion()).toBe(version);
+    expect(onMaster("v1.0.1")).toBe(true);
+    expect(nextRun()).toMatchObject({ code: 0, out: expect.stringContaining("skipping publish") });
+  });
+
+  it("keeps releasing from tags when the branch is protected", () => {
+    commit("fix: b");
+    git("push");
+    hook("update", 'case "$1" in refs/heads/*) echo "GH006: Protected branch" >&2; exit 1;; esac');
+    expect(nextRun().code).toBe(0);
+    expect(onMaster("v1.0.1")).toBe(false);
+    expect(nextRun()).toMatchObject({ code: 0, out: expect.stringContaining("skipping publish") });
+
+    rmSync(join(remote, "hooks", "update"));
+    commit("fix: c");
+    expect(pushAndRelease().code).toBe(0);
+    expect(published()).toEqual(["fixture@1.0.1", "fixture@1.0.2"]);
+    expect(masterVersion()).toBe("1.0.2");
+  });
+
+  it("fails when nothing could be pushed after publishing, and the next run recovers", () => {
+    commit("fix: a");
+    git("push");
+    hook("pre-receive", "exit 1");
+    expect(nextRun()).toMatchObject({ code: 1, out: expect.stringContaining("published but not pushed") });
+
+    rmSync(join(remote, "hooks", "pre-receive"));
+    expect(nextRun().code).toBe(0);
+    expect(published()).toEqual(["fixture@1.0.1"]);
+    expect(onMaster("v1.0.1")).toBe(true);
+  });
+
+  it("does not merge a newer tag that brings other changes", () => {
+    git("checkout", "-b", "hotfix");
+    writeFileSync(join(repo, "code.js"), "2\n");
+    git("commit", "-am", "fix: unreviewed");
+    git("tag", "v1.0.1");
+    git("push", "origin", "v1.0.1");
+    git("checkout", "master");
+    const { code, out } = pushAndRelease("fix: a");
+    expect(code).toBe(1);
+    expect(out).toContain("Merge it by hand");
+    expect(git("status", "-sb", "--porcelain")).toBe("## master...origin/master");
+    expect(npmCalls()).toBe("");
   });
 
   it.each<[string, () => void]>([
@@ -110,26 +230,15 @@ describe.skipIf(process.platform === "win32" || !npm)("release script", () => {
         commit("fix: b");
       },
     ],
+    ["the registry is unreachable", () => (env.PING_EXIT = "1")],
+    ["the local user is not logged in", () => Object.assign(env, { GITHUB_ACTIONS: "", WHOAMI_EXIT: "1" })],
   ])("refuses to publish when %s", (_case, arrange) => {
     commit("fix: a");
     arrange();
-    expect(release().code).toBe(1);
-    expect(npmCalls()).toBe("");
-  });
-
-  it("pushes only the tag when the branch is protected", () => {
-    commit("fix: a");
-    const hook = '#!/bin/sh\ncase "$1" in refs/heads/*) echo "GH006: Protected branch" >&2; exit 1;; esac\n';
-    writeFileSync(join(remote, "hooks", "update"), hook, { mode: 0o755 });
-    expect(release().code).toBe(0);
-    expect(remoteRefs()).toContain("refs/tags/v1.0.1");
-    expect(remoteRefs()).not.toContain(git("rev-parse", "HEAD~1"));
-  });
-
-  it("reports a failed push after publishing without undoing the release", () => {
-    commit("fix: a");
-    writeFileSync(join(remote, "hooks", "pre-receive"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-    expect(release()).toMatchObject({ code: 1, out: expect.stringContaining("The package is published") });
-    expect(git("tag")).toContain("v1.0.1");
+    const status = git("status", "--porcelain");
+    expect(sh([process.execPath, script]).code).toBe(1);
+    expect(npmCalls()).not.toMatch(/^(version|publish)/m);
+    expect(git("tag")).toBe("v1.0.0");
+    expect(git("status", "--porcelain")).toBe(status);
   });
 });
