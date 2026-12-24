@@ -66,4 +66,13 @@ jobs:
           node-version: ${{ steps.engines.outputs.node }}
 
       - name: Smoke test on oldest supported Node
-        run: node dist/cli.js build --source example
+        run: |
+          node dist/cli.js build --source example
+          export HOME="$(mktemp -d)"
+          mkdir "$HOME/project" && cd "$HOME/project"
+          node "$GITHUB_WORKSPACE/dist/cli.js" init
+          node "$GITHUB_WORKSPACE/dist/cli.js" install --yes
+          test -f .claude/rules/code-style.md
+          node "$GITHUB_WORKSPACE/dist/cli.js" init --global
+          node "$GITHUB_WORKSPACE/dist/cli.js" install --global --yes
+          test -f "$HOME/.claude/rules/code-style.md"
