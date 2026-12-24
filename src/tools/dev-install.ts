@@ -23,16 +23,7 @@ console.log(`dev:install → ${destBase}`);
 
 const result = spawnSync(
   process.execPath,
-  [
-    "--import",
-    "tsx",
-    join(repoRoot, "src", "cli.ts"),
-    "install",
-    "--yes",
-    "--source",
-    sourceDir,
-    ...process.argv.slice(2),
-  ],
+  [join(repoRoot, "src", "cli.ts"), "install", "--yes", "--source", sourceDir, ...process.argv.slice(2)],
   { cwd: repoRoot, stdio: "inherit" },
 );
 

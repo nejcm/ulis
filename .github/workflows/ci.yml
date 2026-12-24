@@ -54,3 +54,16 @@ jobs:
           bun run gen:screenshot
           git diff --stat -- tui.svg
           test -z "$(git status --porcelain -- tui.svg)"
+
+      # The bundler does not lower syntax, so run the build on the oldest Node in `engines`.
+      - name: Read oldest supported Node
+        id: engines
+        run: echo "node=$(node -p "require('./package.json').engines.node.replace('>=', '')")" >> "$GITHUB_OUTPUT"
+
+      - name: Setup oldest supported Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ steps.engines.outputs.node }}
+
+      - name: Smoke test on oldest supported Node
+        run: node dist/cli.js build --source example
