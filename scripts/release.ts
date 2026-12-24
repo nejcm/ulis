@@ -154,7 +154,7 @@ function pushBranch(): void {
 function confirmRelease(type: string, before: string): boolean {
   if (process.env.CI) return true;
   // Ctrl-C at the prompt ends the process at once, so an adopted release must not be merged while it waits.
-  run("git", "reset", "--hard", before);
+  run("git", "reset", "--keep", before);
   if (!confirm(`Publish a ${type} release to npm?`)) return false;
   assertClean();
   adoptUnmergedRelease();
