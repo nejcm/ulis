@@ -14,6 +14,12 @@ Consent is bound to what actually runs. The TUI review is bound to the settings 
 
 The same "remote input is hostile" premise drives the smaller rules. Remote text is escaped before the trust gate runs, because those logs are what the user reads while deciding. On Windows, argv containing shell metacharacters or spaces is refused rather than escaped: `.cmd` shims force `shell: true`, where Node concatenates arguments, so `pkg & calc` would run a second command the preview renders as one harmless argument. A URL may carry `user:password@` and git echoes the remote verbatim in its errors, so every displayed or persisted URL is redacted, and URL shapes redaction cannot reliably strip are rejected rather than printed.
 
+Three rules keep that promise in code. Each replaced a version that review found a way around, or that relied on every caller remembering it:
+
+- **A remote source's output on disk is never trusted.** Install always rebuilds, and the preview generates in memory, because a repository can commit its own `generated/` tree.
+- **Approval settings are listed in full, without judging them.** A preview that decides which changes loosen security can be wrong about it.
+- **Escaping happens where a line is printed** (`src/utils/logger.ts`, `src/install/log.ts`), not where it is composed.
+
 ## Consequences
 
 - `git` becomes a hard runtime dependency for remote sources. There is no archive fallback, because a fallback would resurrect everything this decision deletes.
