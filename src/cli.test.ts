@@ -55,6 +55,18 @@ describe("CLI command dispatch", () => {
   });
 });
 
+describe("CLI prototype options", () => {
+  it.each(["--__proto__.x=1", "--constructor.prototype.x=1", "--source.__proto__.x=1", "--prototype=1"])(
+    "rejects %s as an unknown option",
+    (option) => {
+      const result = runCli(["build", "--source", createExampleSource(), option]);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`Unknown option \`${option.split("=")[0]}\``);
+    },
+  );
+});
+
 describe("CLI help and version flags", () => {
   it("prints only the version line for --version", () => {
     const result = runCli(["--version"]);
