@@ -361,4 +361,4 @@ Extra flags are forwarded (`bun run dev:install --skip-external-skills`).
 
 ## License
 
-ISC
+MIT + NO CLAUDE License (MITNC-1.0) — see [LICENSE](LICENSE).
