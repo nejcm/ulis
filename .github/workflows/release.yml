@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Whole runs queue, not only the release job: a slower run for an older commit must not replace a newer one that waits.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   verify:
     name: "✅ Verify"
@@ -21,11 +26,10 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      # To look up the run that handles a newer commit.
+      actions: read
       # Required for npm provenance attestations.
       id-token: write
-    concurrency:
-      group: release
-      cancel-in-progress: false
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' &&
@@ -37,14 +41,6 @@ jobs:
         with:
           ref: master
           fetch-depth: 0
-
-      # `ref: master` is the current tip, which may be newer than the commit verified above.
-      - name: "🔒 Check master is still the verified commit"
-        run: |
-          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
-            echo "::error::master is no longer at $GITHUB_SHA; the run for its current tip handles the release."
-            exit 1
-          fi
 
       - name: "🥟 Setup Bun"
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -64,13 +60,33 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
+      # `ref: master` is the current tip, which may hold more than the commit verified above.
+      - name: "🔒 Check master is still the verified commit"
+        id: tip
+        run: |
+          TIP=$(git rev-parse HEAD)
+          # A tip that only adds the version bump of an earlier release has the same verified code.
+          CHANGES=$(git diff -I'"version":' "$GITHUB_SHA" HEAD)
+          if [ -z "$CHANGES" ]; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          elif [ "$(gh run list --workflow release.yml --commit "$TIP" --json databaseId --jq length)" -gt 0 ]; then
+            echo "::notice::Skipped: master moved on to $TIP, whose own run releases these changes too."
+          else
+            echo "::error::master moved on to $TIP, which has no Release run (skip-ci commit?). Start one by hand."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: "📤 Version, publish and push"
+        if: steps.tip.outputs.verified == 'true'
         run: bun run release
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: "🔎 Check for new release"
         id: release
+        if: steps.tip.outputs.verified == 'true'
         run: |
           if [ "$(git rev-parse HEAD)" = "${{ github.sha }}" ]; then
             echo "created=false" >> "$GITHUB_OUTPUT"
