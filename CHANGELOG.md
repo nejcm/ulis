@@ -27,7 +27,7 @@ Releases before this one predate this file. See [GitHub Releases](https://github
 
 ### Security
 
-- Updated `smol-toml`, `zod`, `yaml`, `cac` and `@decimalturn/toml-patch` past published denial-of-service advisories, which the previous version ranges kept installs on. Removed `ts-deepmerge`, which nothing imported.
+- Updated `smol-toml` and `zod` past published denial-of-service advisories, which the previous version ranges kept installs on, and `cac` past a prototype-pollution fix. Removed `ts-deepmerge`, which has an advisory of its own and which nothing imported.
 
 ## [0.8.0] — 2026-08-20
 
