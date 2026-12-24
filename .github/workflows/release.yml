@@ -18,6 +18,7 @@ jobs:
     name: "🚀 Build & Publish"
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       # Required for npm provenance attestations.
@@ -63,7 +64,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: "📤 Publish with np"
+      - name: "📤 Version, publish and push"
         run: bun run release
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
