@@ -81,7 +81,7 @@
     "@types/node": "~24.12.2",
     "conventional-changelog-conventionalcommits": "~10.2.1",
     "conventional-recommended-bump": "~12.1.0",
-    "oxfmt": "~0.47.0",
+    "oxfmt": "~0.84.0",
     "typescript": "~7.1.2",
     "vitepress": "~1.6.4"
   },
